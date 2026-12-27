@@ -1,0 +1,147 @@
+# Architecture
+
+## The shape
+
+One Spring Boot application, split into modules that talk through small public interfaces (a *modular monolith*).
+
+```mermaid
+flowchart LR
+    UI["React UI (Day 4)"] -->|REST + JWT| API
+    subgraph API["Spring Boot application"]
+        AUTH["auth (built)"] -->|CustomerOnboarding| CUST["customer (profile built, KYC Day 2)"]
+        ACC["account, ledger (Day 2)"]
+        LOAN["loan, fraud, notification (Day 3)"]
+        AI["assistant (Day 4)"]
+        ADM["admin and reporting (Day 5)"]
+    end
+    API --> PG[("PostgreSQL + pgvector")]
+    API -.->|Day 3, cached summaries| REDIS[("Redis")]
+    API -.->|Day 3, events| KAFKA[["Kafka"]]
+    AI -.->|Day 4| LLM["Ollama locally, or a paid LLM"]
+```
+
+**Why not microservices?** A transfer must debit one account, credit another and write the ledger in one database transaction. Inside one application that is one `@Transactional` method. Across services it needs sagas and compensation, which five days cannot pay for. The boundaries make later extraction possible: replace an interface call with REST or an event.
+
+## Folders
+
+```
+finedge/
+├── backend/
+│   ├── pom.xml
+│   └── src/main/
+│       ├── java/com/finedge/
+│       │   ├── common/          shared: errors, audit, config
+│       │   ├── auth/            one folder per module
+│       │   │   ├── web/         controllers, request and response JSON
+│       │   │   ├── service/     business rules, transactions
+│       │   │   ├── domain/      entities, repositories
+│       │   │   └── config/      security setup
+│       │   └── customer/
+│       │       ├── api/         the ONLY package other modules may use
+│       │       └── web/ service/ domain/
+│       └── resources/
+│           ├── application.yml
+│           └── db/migration/    Flyway SQL
+├── frontend/                    Day 4
+├── deploy/                      Day 5: Kubernetes, Helm
+├── docs/  scripts/  docker-compose.yml
+```
+
+`ModuleBoundaryTest` fails the build if a module uses another module's internals.
+
+## Versions
+
+| Part | Version | Note |
+|---|---|---|
+| Java | 21 | LTS |
+| Spring Boot | 3.5.16 | Last free 3.x release. Free support ended in June 2026 |
+| Spring Security, Hibernate, Flyway | 6.5.11, 6.6.53, 11.7.2 | Chosen by Spring Boot |
+| springdoc (Swagger) | 2.10.3 | Built on Spring Boot 3.5.16 |
+| PostgreSQL | 16 with pgvector | `pgvector/pgvector:pg16` |
+| Testcontainers | 1.21.4 | Chosen by Spring Boot |
+| Spring Kafka, Kafka client | 3.3.16, 3.9.2 | Day 3, chosen by Spring Boot |
+| Spring AI | 1.1.8 | Day 4. The 2.x line needs Spring Boot 4 |
+| React, Vite | 19.3.1, 8.4.6 | Day 4, latest on 27 Dec 2026 |
+
+## Database
+
+Built on Day 1. `users` holds the login and `customers` holds the person, because staff log in too but are not customers.
+
+```mermaid
+erDiagram
+    users ||--o{ user_roles : has
+    roles ||--o{ user_roles : given
+    roles ||--o{ role_permissions : has
+    permissions ||--o{ role_permissions : given
+    users ||--o| customers : "is"
+    users ||--o{ refresh_tokens : "logs in with"
+    users |o--o{ audit_logs : "acts in"
+    users { uuid id PK
+        varchar email UK
+        varchar password_hash
+        varchar status
+        int failed_login_attempts
+        timestamptz locked_until }
+    customers { uuid id PK
+        uuid user_id FK
+        varchar first_name
+        date date_of_birth
+        varchar kyc_status }
+    refresh_tokens { uuid id PK
+        uuid user_id FK
+        uuid family_id
+        varchar token_hash UK
+        timestamptz expires_at
+        timestamptz revoked_at }
+    audit_logs { bigint id PK
+        uuid actor_user_id FK
+        varchar action
+        jsonb details }
+```
+
+Planned. Each table arrives in its module's own migration, so the details below may still change.
+
+```mermaid
+erDiagram
+    customers ||--o{ kyc_documents : uploads
+    customers ||--o{ bank_accounts : owns
+    customers ||--o{ beneficiaries : saves
+    bank_accounts ||--o{ ledger_entries : "is posted to"
+    transactions ||--|{ ledger_entries : "balances to zero"
+    customers ||--o{ loan_applications : requests
+    loan_applications ||--o{ loan_repayments : schedules
+    transactions ||--o{ fraud_alerts : triggers
+    fraud_alerts ||--o| fraud_investigations : "is reviewed in"
+    users ||--o{ notifications : receives
+    users ||--o{ chatbot_conversations : has
+    document_chunks { vector embedding }
+```
+
+Money columns will be `NUMERIC(19,2)` in PostgreSQL and `BigDecimal` in Java.
+
+## Highest risks
+
+| Risk | What goes wrong | Plan |
+|---|---|---|
+| Two transfers at once | Both read the same balance and the account is overdrawn | Lock both account rows in a fixed order, then test with parallel requests |
+| Client retries a transfer | The customer is charged twice | Idempotency key with a unique constraint |
+| Kafka and the database disagree | Money moves but the event is lost | Save the event in an outbox table in the same transaction, publish afterwards |
+| Day 4 holds React **and** AI | Neither gets finished | Core customer pages first, then RAG, then staff pages |
+| Laptop memory | Kafka, PostgreSQL, Redis, a local LLM and Kubernetes together may not fit | Compose for daily work, start Kubernetes only on Day 5 |
+| Changing the embedding model | Vector sizes differ, so stored vectors become useless | Pick one model on Day 4 and record its size |
+| Spring Boot 3.5 is out of free support | No new security fixes | Local use only, upgrade before any public deployment |
+
+## AWS cost risks
+
+Nothing has been created in AWS, and FinEdge does not need AWS to run. Prices below were read on 27 Dec 2026 and vary by region, so check again before use.
+
+| Item | Risk |
+|---|---|
+| Free Tier | Accounts created before 15 July 2025 use the older 12-month programme. Newer accounts get credits, and their free plan ends after 6 months or when credits run out. [Source](https://aws.amazon.com/blogs/aws/aws-free-tier-update-new-customers-can-get-started-and-explore-aws-with-up-to-200-in-credits) |
+| Public IPv4 address | $0.005 per hour, about $3.65 a month each, even when idle. [Source](https://aws.amazon.com/vpc/pricing/) |
+| NAT Gateway | $0.045 per hour in Ohio, about $33 a month before data. We will not use one. [Source](https://aws.amazon.com/vpc/pricing/) |
+| ECR private storage | $0.10 per GB per month. [Source](https://aws.amazon.com/ecr/pricing/) |
+| EC2, RDS | Charged while running. Their disks are charged even when stopped |
+| Budgets | Alerts are free, but an alert **does not stop** spending. [Source](https://aws.amazon.com/aws-cost-management/aws-budgets/pricing) |
+
+**Do this now, it is free:** in the AWS console open *Billing and Cost Management*. Note your account's creation date and plan under *Free Tier*, then create a small monthly budget with an email alert under *Budgets*.
