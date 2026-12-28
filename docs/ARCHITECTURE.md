@@ -6,7 +6,7 @@ One Spring Boot application, split into modules that talk through small public i
 
 ```mermaid
 flowchart LR
-    UI["React UI (Day 4)"] -->|REST + JWT| API
+    UI["React UI"] -->|REST + JWT| API
     subgraph API["Spring Boot application"]
         AUTH["auth (built)"] -->|CustomerOnboarding| CUST["customer and KYC (built)"]
         TXN["transaction and ledger (built)"] -->|"AccountDirectory, AccountPostings"| ACC["account (built)"]
@@ -55,7 +55,15 @@ finedge/
 │       └── resources/
 │           ├── application.yml
 │           └── db/migration/    Flyway SQL
-├── frontend/                    Day 4
+├── frontend/
+│   ├── vite.config.js           development server, passes /api to the backend
+│   └── src/
+│       ├── api/                 the only code that sends requests
+│       ├── auth/                who is logged in
+│       ├── components/          shared building blocks
+│       ├── lib/                 hooks and formatting
+│       ├── pages/               one folder per role
+│       └── routes.jsx           pages and menu of each role
 ├── deploy/                      Day 5: Kubernetes, Helm
 ├── docs/  scripts/  docker-compose.yml
 ```
@@ -76,7 +84,7 @@ finedge/
 | Kafka server | 3.9.2 | `apache/kafka-native`, a small build for development and testing |
 | Redis | 7.4 | `redis:7.4-alpine` |
 | Spring AI | 1.1.8 | Day 4. The 2.x line needs Spring Boot 4 |
-| React, Vite | 19.3.1, 8.4.6 | Day 4, latest on 27 Dec 2026 |
+| React, React Router, Vite | 19.3.1, 8.5.5, 8.4.6 | Latest on 28 Dec 2026 |
 
 ## Database
 

@@ -2,13 +2,14 @@
 
 A portfolio **simulation** of a digital bank. It never touches real money or real banking systems.
 
-**Status: Day 3 of 5 is done.** Login, roles, KYC review, accounts, transfers, the double-entry ledger, loans, fraud alerts, Kafka notifications and the Redis cache work. The React UI and the AI assistant are not built yet. See the [checklist](docs/CHECKLIST.md).
+**Status: Day 3 of 5 is done, and the React website of Day 4 too.** Login, roles, KYC review, accounts, transfers, the double-entry ledger, loans, fraud alerts, Kafka notifications and the Redis cache work, and each has its pages. The AI assistant is not built yet. See the [checklist](docs/CHECKLIST.md).
 
 - [Code map: which class does what](docs/CODE-MAP.md)
 - [Architecture, versions, database, risks and AWS costs](docs/ARCHITECTURE.md)
 - [Day 1 lesson and interview questions](docs/DAY-1-LESSON.md)
 - [Day 2 lesson and interview questions](docs/DAY-2-LESSON.md)
 - [Day 3 lesson and interview questions](docs/DAY-3-LESSON.md)
+- [Day 4 lesson and interview questions: React](docs/DAY-4-LESSON.md)
 
 ## What you need
 
@@ -16,7 +17,7 @@ A portfolio **simulation** of a digital bank. It never touches real money or rea
 |---|---|---|
 | Java JDK | 21 or newer | `java -version` |
 | Docker Desktop, running | Compose v2 | `docker compose version` |
-| Node.js | 22.22 or newer | `node -v` |
+| Node.js | 22.22.2 or newer | `node -v` |
 | Git | any recent | `git --version` |
 
 You do not need to install Maven. The wrapper (`mvnw`) downloads the right version.
@@ -32,7 +33,31 @@ cd backend
 ./mvnw spring-boot:run         # Windows: .\mvnw.cmd spring-boot:run
 ```
 
+Then the website, in a second terminal from the project folder:
+
+```bash
+cd frontend
+npm install                    # once, and again when package.json changed
+npm run dev
+```
+
+Open <http://localhost:5173>. The administrator's login is in your `.env` file. See [a first tour](#a-first-tour).
+
 **Short of memory?** `docker compose up -d --wait postgres` is enough. Without Kafka, events wait in the database, so fraud alerts and notifications arrive once Kafka runs. Without Redis, summaries come from the database.
+
+To use less memory for the website, replace `npm run dev` with `npm run build` and then `npm run preview`. The address stays the same, but code changes need a new build.
+
+## A first tour
+
+Use a private window for the second person, because all tabs of one browser share the login.
+
+1. Open a profile as a customer, log in and send the KYC documents. `docs/postman/sample-document.pdf` works for both files.
+2. As the administrator, add staff with the role *Bank employee* on **Users**, then assign the customer to them on **Customers**.
+3. As the bank employee, approve the documents on **KYC review**.
+4. As the customer, open an account. As the employee, deposit cash into it from **My customers**.
+5. As the customer, transfer money and apply for a loan. Add a *Loan officer* and a *Fraud analyst* to see their side. A transfer of ₹50,000 or more raises a fraud alert when Kafka runs.
+
+## Try the API in Swagger
 
 Open <http://localhost:8080/swagger-ui.html>.
 
@@ -47,6 +72,10 @@ Open <http://localhost:8080/swagger-ui.html>.
 cd backend
 ./mvnw test      # 22 fast tests, no Docker needed
 ./mvnw verify    # also 72 integration tests against a real PostgreSQL, Kafka and Redis, needs Docker
+
+cd ../frontend
+npm test         # 18 tests, no backend needed
+npm run lint
 ```
 
 ## Try the whole bank in Postman
@@ -71,6 +100,8 @@ npx newman run docs/postman/FinEdge.postman_collection.json --working-dir docs/p
 | `Could not resolve placeholder 'DB_PASSWORD'` | `.env` is missing, or you did not start from `backend`. Run `node scripts/init-env.mjs`. |
 | Port 5432 is already in use | Another PostgreSQL is running. Set `DB_PORT=5433` in `.env`. |
 | Port 9092 or 6379 is already in use | Set `KAFKA_PORT` or `REDIS_PORT` in `.env`, then run `docker compose up -d` again. |
+| The website says the bank is not available | The backend is not running on port 8080. For another address set `BACKEND_URL` before `npm run dev`. |
+| Port 5173 is already in use | The website already runs in another terminal. |
 | `password authentication failed` | The database volume was created with an older `.env`. `docker compose down -v` deletes the local data and starts fresh. |
 | `Could not find a valid Docker environment` | Start Docker Desktop before `verify`. |
 
