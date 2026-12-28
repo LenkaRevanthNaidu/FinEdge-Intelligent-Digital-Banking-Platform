@@ -8,8 +8,11 @@ import com.finedge.customer.domain.CustomerRepository;
 import com.finedge.customer.domain.KycStatus;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -81,6 +84,12 @@ public class CustomerService implements CustomerOnboarding, CustomerDirectory {
     @Transactional(readOnly = true)
     public Optional<CustomerSummary> findById(UUID customerId) {
         return customers.findById(customerId).map(CustomerService::summary);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, String> fullNames(Collection<UUID> customerIds) {
+        return customers.findAllById(customerIds).stream().collect(Collectors.toMap(Customer::getId, Customer::fullName));
     }
 
     private static CustomerSummary summary(Customer customer) {

@@ -5,7 +5,7 @@ Start here instead of reading the whole project. Paths are under `backend/src/ma
 | Module | Main classes | Offers to other modules (`api/`) | Uses |
 |---|---|---|---|
 | `auth` | `AuthService`, `TokenService`, `UserAdminService`, `SecurityConfig` | nothing | customer |
-| `customer` | `CustomerService`, `KycService`, `CustomerAssignmentService` | `CustomerDirectory` (find by id or user), `CustomerOnboarding`, `StaffDirectory` | – |
+| `customer` | `CustomerService`, `KycService`, `CustomerAssignmentService` | `CustomerDirectory` (find by id or user, names for a list), `CustomerOnboarding`, `StaffDirectory` | – |
 | `account` | `AccountService`, `AccountSummaryService` (Redis), `AccountLedgerAdapter` | `AccountDirectory` (find, ownership), `AccountPostings` (lock, debit, credit), `AccountFreezing`, `AccountNumber` | customer |
 | `transaction` | `MoneyMovementService` (rules), `LedgerService` (entries), `StatementService`, `ReconciliationService`, `BeneficiaryService` | `LoanPostings`, `TransferHistory`, `TransactionEvents` | account, customer |
 | `loan` | `LoanService`, `EmiCalculator`, `LoanApplication` | `LoanEvents` | account, customer, transaction |

@@ -30,6 +30,7 @@ export function LoanQueuePage() {
 export function LoanTable({ rows, caption }) {
   return (
     <Table caption={caption} rows={rows} columns={[
+      { title: 'Customer', cell: (loan) => <span className="wrap-anywhere">{loan.customerName ?? '–'}</span> },
       { title: 'Loan', cell: (loan) => <Link to={`/loan-review/${loan.id}`}>{label(loan.type)} loan</Link> },
       { title: 'Applied', cell: (loan) => date(loan.submittedAt) },
       { title: 'Amount', align: 'end', cell: (loan) => money(loan.amount) },

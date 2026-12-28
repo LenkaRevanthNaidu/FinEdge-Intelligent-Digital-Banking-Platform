@@ -9,6 +9,7 @@ import com.finedge.loan.service.LoanProperties.Product;
 import com.finedge.loan.service.LoanService;
 import com.finedge.loan.service.LoanService.ApplyCommand;
 import com.finedge.loan.service.LoanService.Quote;
+import com.finedge.loan.service.LoanService.ReviewItem;
 import com.finedge.loan.service.LoanView;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Digits;
@@ -68,6 +69,19 @@ class LoanController {
         }
     }
 
+    /** What an officer sees in a list. The customer's own list needs no name. */
+    record LoanReviewItem(UUID id, UUID customerId, String customerName, LoanType type, LoanStatus status,
+                          BigDecimal amount, int termMonths, BigDecimal annualRate, BigDecimal monthlyInstalment,
+                          Instant submittedAt) {
+
+        static LoanReviewItem from(ReviewItem item) {
+            LoanApplication loan = item.loan();
+            return new LoanReviewItem(loan.getId(), loan.getCustomerId(), item.customerName(), loan.getLoanType(),
+                    loan.getStatus(), loan.getAmount(), loan.getTermMonths(), loan.getAnnualRate(),
+                    loan.getMonthlyInstalment(), loan.getSubmittedAt());
+        }
+    }
+
     private final LoanService loanService;
 
     LoanController(LoanService loanService) {
@@ -103,10 +117,10 @@ class LoanController {
 
     @GetMapping("/review")
     @PreAuthorize("hasAuthority('LOAN_REVIEW')")
-    PageResponse<LoanListItem> forReview(@RequestParam(defaultValue = "PENDING") LoanStatus status,
-                                         @RequestParam(defaultValue = "0") @Min(0) int page,
-                                         @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-        return PageResponse.from(loanService.listForReview(status, page, size).map(LoanListItem::from));
+    PageResponse<LoanReviewItem> forReview(@RequestParam(defaultValue = "PENDING") LoanStatus status,
+                                           @RequestParam(defaultValue = "0") @Min(0) int page,
+                                           @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+        return PageResponse.from(loanService.listForReview(status, page, size).map(LoanReviewItem::from));
     }
 
     @GetMapping("/{id}")
