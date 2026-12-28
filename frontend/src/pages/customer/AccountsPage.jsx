@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import { post } from '../../api/client.js'
 import { useToast } from '../../components/toast.js'
-import { Badge, Button, Card, Empty, ErrorNote, Loaded, Note, PageHeader } from '../../components/ui.jsx'
+import { Badge, Button, Card, Details, Empty, ErrorNote, Loaded, Note, PageHeader } from '../../components/ui.jsx'
 import { accountNumber, date, label, money } from '../../lib/format.js'
 import { useAction } from '../../lib/useAction.js'
 import { useApi } from '../../lib/useApi.js'
@@ -40,12 +40,15 @@ export function AccountsPage() {
               <div className="grid">
                 {items.map((account) => (
                   <section className="card account-card" key={account.id}>
-                    <div className="top"><h2>{label(account.type)}</h2><Badge code={account.status} /></div>
+                    <div className="top"><h2>{label(account.type)} account</h2><Badge code={account.status} /></div>
                     <div>
-                      <div className="number">{accountNumber(account.accountNumber)}</div>
+                      <div className="muted">Available balance</div>
                       <div className="stat-value">{money(account.balance)}</div>
-                      <div className="muted">Opened {date(account.openedAt)}</div>
                     </div>
+                    <Details items={[
+                      ['Account number', accountNumber(account.accountNumber)],
+                      ['Opened', date(account.openedAt)],
+                    ]} />
                     <div className="actions">
                       <Link className="button secondary" to={`/transactions?account=${account.id}`}>Transactions</Link>
                       {account.status === 'ACTIVE' && (
@@ -58,8 +61,8 @@ export function AccountsPage() {
                   </section>
                 ))}
                 {canOpen && missing.map((type) => (
-                  <section className="card account-card" key={type}>
-                    <h2>{label(type)}</h2>
+                  <section className="card account-card offer" key={type}>
+                    <h2>{label(type)} account</h2>
                     <p className="muted">{TYPES[type]}</p>
                     <div>
                       <Button variant="secondary" busy={open.busy} onClick={() => open.run(type)}>
