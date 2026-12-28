@@ -1,4 +1,4 @@
-# Day 1 needs only PostgreSQL. Kafka and Redis join on Day 3, the apps on Day 5.
+# Only PostgreSQL so far. Kafka and Redis join on Day 3, the apps on Day 5.
 name: finedge
 services:
   postgres:

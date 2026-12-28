@@ -8,8 +8,10 @@ One Spring Boot application, split into modules that talk through small public i
 flowchart LR
     UI["React UI (Day 4)"] -->|REST + JWT| API
     subgraph API["Spring Boot application"]
-        AUTH["auth (built)"] -->|CustomerOnboarding| CUST["customer (profile built, KYC Day 2)"]
-        ACC["account, ledger (Day 2)"]
+        AUTH["auth (built)"] -->|CustomerOnboarding| CUST["customer and KYC (built)"]
+        TXN["transaction and ledger (built)"] -->|"AccountDirectory, AccountPostings"| ACC["account (built)"]
+        ACC -->|CustomerDirectory| CUST
+        TXN -->|CustomerDirectory| CUST
         LOAN["loan, fraud, notification (Day 3)"]
         AI["assistant (Day 4)"]
         ADM["admin and reporting (Day 5)"]
@@ -36,9 +38,12 @@ finedge/
 │       │   │   ├── service/     business rules, transactions
 │       │   │   ├── domain/      entities, repositories
 │       │   │   └── config/      security setup
-│       │   └── customer/
-│       │       ├── api/         the ONLY package other modules may use
-│       │       └── web/ service/ domain/
+│       │   ├── customer/        profile, KYC, assignment
+│       │   │   ├── api/         the ONLY package other modules may use
+│       │   │   ├── storage/     uploaded files: local disk now, S3 later
+│       │   │   └── web/ service/ domain/
+│       │   ├── account/         balances and freezing: api/ web/ service/ domain/
+│       │   └── transaction/     transfers, ledger, beneficiaries: web/ service/ domain/
 │       └── resources/
 │           ├── application.yml
 │           └── db/migration/    Flyway SQL
@@ -47,7 +52,7 @@ finedge/
 ├── docs/  scripts/  docker-compose.yml
 ```
 
-`ModuleBoundaryTest` fails the build if a module uses another module's internals.
+`ModuleBoundaryTest` fails the build if a module uses another module's internals, or if modules depend on each other in a circle. Only the auth module knows roles, so when customer needs to ask "is this a bank employee?", it declares the `StaffDirectory` interface and auth implements it.
 
 ## Versions
 
@@ -99,15 +104,65 @@ erDiagram
         jsonb details }
 ```
 
+Built on Day 2.
+
+```mermaid
+erDiagram
+    users |o--o{ customers : "is assigned"
+    customers ||--o{ kyc_submissions : sends
+    kyc_submissions ||--|{ kyc_documents : contains
+    customers |o--o{ bank_accounts : owns
+    customers ||--o{ beneficiaries : saves
+    bank_accounts ||--o{ beneficiaries : "is saved as"
+    bank_accounts ||--o{ ledger_entries : "is posted to"
+    transactions ||--|{ ledger_entries : "balances to zero"
+    users ||--o{ transactions : starts
+    kyc_submissions { uuid id PK
+        uuid customer_id FK
+        varchar status
+        uuid reviewed_by FK
+        varchar rejection_reason }
+    kyc_documents { uuid id PK
+        uuid submission_id FK
+        varchar document_type
+        varchar storage_key UK }
+    bank_accounts { uuid id PK
+        varchar account_number UK
+        uuid customer_id FK
+        varchar account_type
+        varchar status
+        numeric balance }
+    beneficiaries { uuid id PK
+        uuid customer_id FK
+        uuid account_id FK
+        varchar nickname }
+    transactions { uuid id PK
+        varchar type
+        uuid initiated_by FK
+        varchar idempotency_key
+        varchar description }
+    ledger_entries { bigint id PK
+        uuid transaction_id FK
+        uuid account_id FK
+        varchar direction
+        numeric amount
+        numeric balance_after }
+```
+
+PostgreSQL enforces the most important rules itself, so a bug in Java cannot break them:
+
+| Rule | How |
+|---|---|
+| A customer account never goes below zero | `CHECK` constraint |
+| Debits equal credits in every transaction | Deferred constraint trigger, checked at commit |
+| Ledger history never changes | Trigger that refuses `UPDATE` and `DELETE` |
+| One request creates one transaction | Unique `(initiated_by, idempotency_key)` |
+| One waiting KYC submission per customer | Partial unique index |
+
 Planned. Each table arrives in its module's own migration, so the details below may still change.
 
 ```mermaid
 erDiagram
-    customers ||--o{ kyc_documents : uploads
-    customers ||--o{ bank_accounts : owns
-    customers ||--o{ beneficiaries : saves
-    bank_accounts ||--o{ ledger_entries : "is posted to"
-    transactions ||--|{ ledger_entries : "balances to zero"
     customers ||--o{ loan_applications : requests
     loan_applications ||--o{ loan_repayments : schedules
     transactions ||--o{ fraud_alerts : triggers
@@ -117,14 +172,14 @@ erDiagram
     document_chunks { vector embedding }
 ```
 
-Money columns will be `NUMERIC(19,2)` in PostgreSQL and `BigDecimal` in Java.
+Money columns are `NUMERIC(19,2)` in PostgreSQL and `BigDecimal` in Java. JSON sends money as text, because JavaScript numbers are floating point.
 
 ## Highest risks
 
 | Risk | What goes wrong | Plan |
 |---|---|---|
-| Two transfers at once | Both read the same balance and the account is overdrawn | Lock both account rows in a fixed order, then test with parallel requests |
-| Client retries a transfer | The customer is charged twice | Idempotency key with a unique constraint |
+| Two transfers at once | Both read the same balance and the account is overdrawn | **Done:** both account rows are locked in a fixed order, tested with parallel requests |
+| Client retries a transfer | The customer is charged twice | **Done:** idempotency key with a unique constraint |
 | Kafka and the database disagree | Money moves but the event is lost | Save the event in an outbox table in the same transaction, publish afterwards |
 | Day 4 holds React **and** AI | Neither gets finished | Core customer pages first, then RAG, then staff pages |
 | Laptop memory | Kafka, PostgreSQL, Redis, a local LLM and Kubernetes together may not fit | Compose for daily work, start Kubernetes only on Day 5 |

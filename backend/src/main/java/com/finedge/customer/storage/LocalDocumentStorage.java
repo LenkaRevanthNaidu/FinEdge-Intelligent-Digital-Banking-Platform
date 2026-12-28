@@ -13,8 +13,9 @@ class LocalDocumentStorage implements DocumentStorage {
 
     private final Path folder;
 
-    LocalDocumentStorage(@Value("${finedge.kyc.storage-dir}") Path folder) {
-        this.folder = folder.toAbsolutePath().normalize();
+    /** Takes a String, because Spring would look for a relative Path inside the web application first. */
+    LocalDocumentStorage(@Value("${finedge.kyc.storage-dir}") String folder) {
+        this.folder = Path.of(folder).toAbsolutePath().normalize();
     }
 
     @Override
