@@ -115,3 +115,10 @@ finedge:
     velocity: { transfers: 5, window: 10m, points: 50 }
     new-beneficiary: { added-within: 24h, minimum-amount: "10000.00", points: 30 }
     emptied-account: { remaining-share: "0.10", minimum-amount: "10000.00", points: 30 }
+  razorpay:                      # test mode only: the app refuses to start with a live key
+    key-id: ${RAZORPAY_KEY_ID:}  # empty: the bank works, only "Add money" is off
+    key-secret: ${RAZORPAY_KEY_SECRET:}
+    webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
+    base-url: https://api.razorpay.com
+    minimum-amount: "1.00"
+    maximum-amount: "100000.00"

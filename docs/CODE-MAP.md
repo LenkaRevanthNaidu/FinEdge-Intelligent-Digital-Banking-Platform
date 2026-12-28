@@ -7,9 +7,10 @@ Start here instead of reading the whole project. Paths are under `backend/src/ma
 | `auth` | `AuthService`, `TokenService`, `UserAdminService`, `SecurityConfig` | nothing | customer |
 | `customer` | `CustomerService`, `KycService`, `CustomerAssignmentService` | `CustomerDirectory` (find by id or user, names for a list), `CustomerOnboarding`, `StaffDirectory` | – |
 | `account` | `AccountService`, `AccountSummaryService` (Redis), `AccountLedgerAdapter` | `AccountDirectory` (find, ownership), `AccountPostings` (lock, debit, credit), `AccountFreezing`, `AccountNumber` | customer |
-| `transaction` | `MoneyMovementService` (rules), `LedgerService` (entries), `StatementService`, `ReconciliationService`, `BeneficiaryService` | `LoanPostings`, `TransferHistory`, `TransactionEvents` | account, customer |
+| `transaction` | `MoneyMovementService` (rules), `LedgerService` (entries), `StatementService`, `ReconciliationService`, `BeneficiaryService` | `LoanPostings`, `TopUpPostings`, `TransferHistory`, `TransactionEvents` | account, customer |
 | `loan` | `LoanService`, `EmiCalculator`, `LoanApplication` | `LoanEvents` | account, customer, transaction |
 | `fraud` | `FraudListener` → `FraudDetectionService` → `FraudScorer`; `FraudInvestigationService` | `FraudEvents` | account, customer, transaction |
+| `payment` | `PaymentService` (Razorpay calls, signature, webhook) → `TopUpService` (database), `RazorpayClient`, `RazorpayProperties` (test keys only) | nothing | account, customer, transaction |
 | `notification` | `NotificationListener` → `NotificationWriter`; `NotificationService` | nothing | events of transaction, loan, fraud |
 | `common` | see below | everything | – |
 
@@ -21,9 +22,9 @@ Start here instead of reading the whole project. Paths are under `backend/src/ma
 |---|---|
 | All endpoints and who may call them | `README.md`, section *API so far*, or Swagger UI while the app runs |
 | Limits, loan products, fraud points, cache time | `backend/src/main/resources/application.yml` |
-| Tables | `backend/src/main/resources/db/migration/`, V1 to V11 |
-| Permissions and roles | Migration V1, later ones in V5 and V6 |
-| Test helpers | `AbstractIT` (login, staff, KYC, `eventually`), `BankingIT` (`holder("100.00")` is a verified customer with money) |
+| Tables | `backend/src/main/resources/db/migration/`, V1 to V12 |
+| Permissions and roles | Migration V1, later ones in V5, V6 and V12 |
+| Test helpers | `AbstractIT` (login, staff, KYC, `eventually`), `BankingIT` (`holder("100.00")` is a verified customer with money), `FakeRazorpay` |
 
 ## The website
 
@@ -36,6 +37,7 @@ Paths are under `frontend/src/`.
 | Loading data, sending changes, forms | `lib/useApi.js`, `lib/useAction.js`, `lib/useForm.js` |
 | Money, dates, labels, amount check | `lib/format.js` |
 | Same key when a transfer is retried | `lib/idempotency.js` |
+| Razorpay's payment window | `lib/razorpay.js` |
 | Buttons, cards, tables, dialogs, badges | `components/ui.jsx`, look in `styles.css` |
 | Pages | `pages/<role>/` |
 

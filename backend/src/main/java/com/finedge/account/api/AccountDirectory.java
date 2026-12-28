@@ -19,6 +19,9 @@ public interface AccountDirectory {
     /** An account the user may look at, as its owner or as the employee assigned to the owner. */
     Optional<AccountRef> findVisibleTo(UUID accountId, UUID userId);
 
+    /** False for a frozen account. Only a hint for the user: the real check is made after the lock. */
+    boolean isActive(UUID accountId);
+
     /** Account numbers by account id. */
     Map<UUID, String> accountNumbers(Collection<UUID> accountIds);
 }

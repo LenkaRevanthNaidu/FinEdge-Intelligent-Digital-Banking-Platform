@@ -18,6 +18,8 @@ public interface BankAccountRepository extends JpaRepository<BankAccount, UUID> 
 
     List<BankAccount> findByCustomerIdOrderByCreatedAt(UUID customerId);
 
+    boolean existsByIdAndStatus(UUID id, AccountStatus status);
+
     boolean existsByCustomerIdAndAccountType(UUID customerId, AccountType accountType);
 
     /**

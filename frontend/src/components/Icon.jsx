@@ -1,6 +1,7 @@
 const PATHS = {
   home: 'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
   accounts: 'M3 7h18v12H3zM3 11h18M7 15h4',
+  add: 'M12 8v8M8 12h8M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
   transfer: 'M4 8h15l-4-4M20 16H5l4 4',
   people: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a7 7 0 0 1 14 0v1M16 3.5a4 4 0 0 1 0 7M18.5 14a7 7 0 0 1 3.5 6v1',
   history: 'M4 6h16M4 12h16M4 18h10',

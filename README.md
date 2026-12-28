@@ -43,6 +43,8 @@ npm run dev
 
 Open <http://localhost:5173>. The administrator's login is in your `.env` file. See [a first tour](#a-first-tour).
 
+**Add money** needs free Razorpay test keys in `.env`. Without them the rest of the bank works. The [payments lesson](docs/PAYMENTS-LESSON.md) shows how to get them. Live keys are refused.
+
 **Short of memory?** `docker compose up -d --wait postgres` is enough. Without Kafka, events wait in the database, so fraud alerts and notifications arrive once Kafka runs. Without Redis, summaries come from the database.
 
 To use less memory for the website, replace `npm run dev` with `npm run build` and then `npm run preview`. The address stays the same, but code changes need a new build.
@@ -70,11 +72,11 @@ Open <http://localhost:8080/swagger-ui.html>.
 
 ```bash
 cd backend
-./mvnw test      # 22 fast tests, no Docker needed
-./mvnw verify    # also 72 integration tests against a real PostgreSQL, Kafka and Redis, needs Docker
+./mvnw test      # 26 fast tests, no Docker needed
+./mvnw verify    # also 81 integration tests against a real PostgreSQL, Kafka and Redis, needs Docker
 
 cd ../frontend
-npm test         # 19 tests, no backend needed
+npm test         # 23 tests, no backend needed
 npm run lint
 ```
 
@@ -129,6 +131,8 @@ npx newman run docs/postman/FinEdge.postman_collection.json --working-dir docs/p
 | `GET /loans/review?status=`, `POST /loans/{id}/approve`, `.../reject` | Loan officer |
 | `GET /fraud/alerts?status=`, `GET /fraud/alerts/{id}`, `POST .../investigate`, `.../freeze-account`, `.../close` | Fraud analyst |
 | `GET /notifications`, `GET /notifications/unread-count`, `POST /notifications/{id}/read` | Any logged-in user, own only |
+| `GET /payments/settings`, `GET`, `POST /payments/orders`, `POST /payments/orders/{id}/confirm`, `.../check` | Customer, own only |
+| `POST /payments/razorpay/webhook` | Razorpay, proven by its signature |
 | `GET /reports/reconciliation` | Admin |
 | `GET /admin/users`, `POST /admin/users`, `PUT /admin/users/{id}/status` | Admin |
 
