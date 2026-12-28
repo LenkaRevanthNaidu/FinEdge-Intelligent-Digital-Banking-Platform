@@ -58,11 +58,13 @@ TransferPage          fill in, check the amount's format
 
 **The trap.** A refresh token works once. If two requests refresh at the same time, the backend sees the second as theft and ends the session. So requests share one refresh, and tabs take turns with `navigator.locks`.
 
+**After a login** every role lands on its dashboard at `/`. Reloading a page keeps you where you are.
+
 **Hiding a page is not security.** `routes.jsx` leaves out pages of other roles to keep the menu clear. Anyone can change JavaScript in their own browser. The real check is `@PreAuthorize` and the ownership check in the service.
 
 ## 6. Testing and debugging
 
-- `npm test`: 18 tests with Vitest, which works like JUnit. The most important ones are in `api/client.test.js`: one shared refresh, and the same idempotency key on a repeat.
+- `npm test`: 19 tests with Vitest, which works like JUnit. The most important ones are in `api/client.test.js`: one shared refresh, and the same idempotency key on a repeat.
 - `npm run lint` finds unused code and wrong use of hooks.
 - In the browser press F12. **Network** shows each request with its JSON. **Console** shows errors.
 - Page empty or error note? Look at the request in **Network** first. 401 is login, 403 is the role, 404 can also mean "not yours", 422 is a business rule.

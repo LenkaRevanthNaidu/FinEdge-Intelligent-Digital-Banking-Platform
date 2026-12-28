@@ -16,19 +16,26 @@ export function FraudAlertsPage() {
         <Loaded from={alerts}>
           {(data) => (data.items.length === 0 ? <Empty title="No alerts here." /> : (
             <>
-              <Table caption={`${label(status)} alerts`} rows={data.items} columns={[
-                { title: 'Account', cell: (alert) => <Link className="number" to={`/fraud/${alert.id}`}>{accountNumber(alert.accountNumber)}</Link> },
-                { title: 'Severity', cell: (alert) => <Badge code={alert.severity} /> },
-                { title: 'Risk score', align: 'end', cell: (alert) => alert.riskScore },
-                { title: 'Amount', align: 'end', cell: (alert) => money(alert.amount) },
-                { title: 'Rules', cell: (alert) => alert.reasons.map(label).join(', ') },
-                { title: 'Found', cell: (alert) => dateTime(alert.createdAt) },
-              ]} />
+              <FraudTable rows={data.items} caption={`${label(status)} alerts`} />
               <Pager page={data} onChange={(next) => setView({ status, page: next })} />
             </>
           ))}
         </Loaded>
       </Card>
     </>
+  )
+}
+
+/** Also on the dashboard. */
+export function FraudTable({ rows, caption }) {
+  return (
+    <Table caption={caption} rows={rows} columns={[
+      { title: 'Account', cell: (alert) => <Link className="number" to={`/fraud/${alert.id}`}>{accountNumber(alert.accountNumber)}</Link> },
+      { title: 'Severity', cell: (alert) => <Badge code={alert.severity} /> },
+      { title: 'Risk score', align: 'end', cell: (alert) => alert.riskScore },
+      { title: 'Amount', align: 'end', cell: (alert) => money(alert.amount) },
+      { title: 'Rules', cell: (alert) => alert.reasons.map(label).join(', ') },
+      { title: 'Found', cell: (alert) => dateTime(alert.createdAt) },
+    ]} />
   )
 }

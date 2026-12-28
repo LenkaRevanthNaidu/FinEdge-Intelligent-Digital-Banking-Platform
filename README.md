@@ -74,7 +74,7 @@ cd backend
 ./mvnw verify    # also 72 integration tests against a real PostgreSQL, Kafka and Redis, needs Docker
 
 cd ../frontend
-npm test         # 18 tests, no backend needed
+npm test         # 19 tests, no backend needed
 npm run lint
 ```
 

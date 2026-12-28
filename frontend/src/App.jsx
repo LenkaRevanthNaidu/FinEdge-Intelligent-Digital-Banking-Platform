@@ -16,7 +16,7 @@ export function App() {
     return (
       <Routes>
         <Route path="/register" element={<RegisterPage />} />
-        {/* Any other address shows the login form and keeps the address, so the page opens after login. */}
+        {/* Any other address shows the login form. A login always opens the dashboard. */}
         <Route path="*" element={<LoginPage />} />
       </Routes>
     )
@@ -27,7 +27,6 @@ export function App() {
       {/* The key throws away everything on screen when another user logs in. */}
       <Route key={user.id} element={<Layout key={user.id} pages={pages} />}>
         {pages.map((page) => <Route key={page.path} path={page.path} element={page.element} />)}
-        {!pages.some((page) => page.path === '/') && <Route path="/" element={<Navigate to={pages[0].path} replace />} />}
         <Route path="/login" element={<Navigate to="/" replace />} />
         <Route path="/register" element={<Navigate to="/" replace />} />
         <Route path="*" element={<NotFound />} />
@@ -40,7 +39,7 @@ function NotFound() {
   return (
     <>
       <PageHeader title="Page not found" />
-      <Empty title="This page does not exist, or it is not for your role."><Link to="/">Go to your start page</Link></Empty>
+      <Empty title="This page does not exist, or it is not for your role."><Link to="/">Go to your dashboard</Link></Empty>
     </>
   )
 }
