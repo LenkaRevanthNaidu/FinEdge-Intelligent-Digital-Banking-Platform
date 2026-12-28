@@ -1,6 +1,7 @@
 package com.finedge.payment.domain;
 
 import jakarta.persistence.LockModeType;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -14,7 +15,10 @@ public interface PaymentOrderRepository extends JpaRepository<PaymentOrder, UUID
 
     Optional<PaymentOrder> findByIdAndCustomerId(UUID id, UUID customerId);
 
-    Optional<PaymentOrder> findByLoanIdAndInstalmentNumber(UUID loanId, int instalmentNumber);
+    List<PaymentOrder> findByLoanIdAndInstalmentNumber(UUID loanId, int instalmentNumber);
+
+    Optional<PaymentOrder> findByLoanIdAndInstalmentNumberAndAmount(UUID loanId, int instalmentNumber,
+                                                                    BigDecimal amount);
 
     /** The browser and the webhook can report one payment at the same moment. The second waits here. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

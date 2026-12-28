@@ -46,4 +46,12 @@ public interface LedgerEntryRepository extends Repository<LedgerEntry, Long> {
                 sum(case when e.direction = EntryDirection.CREDIT then e.amount else -e.amount end))
             from LedgerEntry e group by e.accountId""")
     List<AccountTotal> sumByAccount();
+
+    /** The newest entry of each account before that moment already holds the balance. */
+    @Query("""
+            select new com.finedge.transaction.domain.LedgerEntryRepository$AccountTotal(e.accountId, e.balanceAfter)
+            from LedgerEntry e where e.id in (
+                select max(x.id) from LedgerEntry x
+                where x.accountId in :accountIds and x.createdAt < :moment group by x.accountId)""")
+    List<AccountTotal> findBalancesBefore(Collection<UUID> accountIds, Instant moment);
 }

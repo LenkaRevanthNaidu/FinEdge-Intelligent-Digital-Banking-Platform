@@ -7,12 +7,15 @@ import com.finedge.fraud.api.FraudEvents.AccountFrozenForFraud;
 import com.finedge.fraud.api.FraudEvents.FraudAlertClosed;
 import com.finedge.fraud.api.FraudEvents.FraudAlertRaised;
 import com.finedge.loan.api.LoanEvents.LoanApproved;
+import com.finedge.loan.api.LoanEvents.LoanInstalmentOverdue;
 import com.finedge.loan.api.LoanEvents.LoanInstalmentPaid;
+import com.finedge.loan.api.LoanEvents.LoanLateFeeCharged;
 import com.finedge.loan.api.LoanEvents.LoanRejected;
 import com.finedge.notification.domain.Notification;
 import com.finedge.notification.domain.NotificationRepository;
 import com.finedge.notification.domain.NotificationType;
 import com.finedge.transaction.api.TransactionEvents.DepositCompleted;
+import com.finedge.transaction.api.TransactionEvents.InterestPaid;
 import com.finedge.transaction.api.TransactionEvents.TopUpCompleted;
 import com.finedge.transaction.api.TransactionEvents.TransferCompleted;
 import java.math.BigDecimal;
@@ -48,6 +51,9 @@ public class NotificationWriter {
             case "LoanApproved" -> loanApproved(event, reader.data(event, LoanApproved.class));
             case "LoanRejected" -> loanRejected(event, reader.data(event, LoanRejected.class));
             case "LoanInstalmentPaid" -> instalmentPaid(event, reader.data(event, LoanInstalmentPaid.class));
+            case "LoanInstalmentOverdue" -> overdue(event, reader.data(event, LoanInstalmentOverdue.class));
+            case "LoanLateFeeCharged" -> lateFee(event, reader.data(event, LoanLateFeeCharged.class));
+            case "InterestPaid" -> interestPaid(event, reader.data(event, InterestPaid.class));
             case "FraudAlertRaised" -> alertRaised(event, reader.data(event, FraudAlertRaised.class));
             case "AccountFrozenForFraud" -> accountFrozen(event, reader.data(event, AccountFrozenForFraud.class));
             case "FraudAlertClosed" -> alertClosed(event, reader.data(event, FraudAlertClosed.class));
@@ -90,8 +96,33 @@ public class NotificationWriter {
     private void instalmentPaid(EventEnvelope event, LoanInstalmentPaid payment) {
         save(event, payment.customerUserId(), NotificationType.LOAN,
                 payment.loanClosed() ? "Loan fully repaid" : "Instalment paid",
-                "We received instalment " + payment.instalmentNumber() + " of " + payment.termMonths() + ", "
-                        + money(payment.amount()) + ".");
+                (payment.automatic() ? "We collected instalment " : "We received instalment ")
+                        + payment.instalmentNumber() + " of " + payment.termMonths() + ", " + money(payment.amount())
+                        + lateFeePart(payment.lateFee()) + (payment.automatic() ? ", from your account." : "."));
+    }
+
+    /** Null in events that were written before late fees existed. */
+    private static String lateFeePart(BigDecimal lateFee) {
+        return lateFee == null || lateFee.signum() == 0 ? "" : " and a late fee of " + money(lateFee);
+    }
+
+    private void overdue(EventEnvelope event, LoanInstalmentOverdue instalment) {
+        save(event, instalment.customerUserId(), NotificationType.LOAN, "Instalment overdue",
+                "We could not collect instalment " + instalment.instalmentNumber() + " of "
+                        + money(instalment.amount()) + ", due on " + instalment.dueDate()
+                        + ". Pay it or add money by " + instalment.lastDayWithoutFee() + " to avoid a late fee.");
+    }
+
+    private void lateFee(EventEnvelope event, LoanLateFeeCharged charge) {
+        save(event, charge.customerUserId(), NotificationType.LOAN, "Late fee charged",
+                "Instalment " + charge.instalmentNumber() + " is still unpaid, so a late fee of "
+                        + money(charge.lateFee()) + " was added. You now owe " + money(charge.amountDue()) + " for it.");
+    }
+
+    private void interestPaid(EventEnvelope event, InterestPaid interest) {
+        save(event, interest.receiverUserId(), NotificationType.TRANSACTION, "Interest received",
+                "You earned " + money(interest.amount()) + " interest on account "
+                        + masked(interest.toAccountNumber()) + ".");
     }
 
     private void alertRaised(EventEnvelope event, FraudAlertRaised alert) {

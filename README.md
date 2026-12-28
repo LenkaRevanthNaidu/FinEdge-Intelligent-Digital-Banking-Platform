@@ -10,6 +10,7 @@ A portfolio **simulation** of a digital bank. It never touches real money or rea
 - [Day 2 lesson and interview questions](docs/DAY-2-LESSON.md)
 - [Day 3 lesson and interview questions](docs/DAY-3-LESSON.md)
 - [Day 4 lesson and interview questions: React](docs/DAY-4-LESSON.md)
+- [Daily bank job lesson: interest, overdue loans and late fees](docs/DAY-END-LESSON.md)
 
 ## What you need
 
@@ -135,6 +136,7 @@ npx newman run docs/postman/FinEdge.postman_collection.json --working-dir docs/p
 | `POST /payments/loan-instalments` | Customer, for own loans |
 | `POST /payments/razorpay/webhook` | Razorpay, proven by its signature |
 | `GET /reports/reconciliation` | Admin |
+| `GET /day-end`, `POST /day-end/close` (closes bank days, also future ones while `DAY_END_SIMULATION` is on) | Admin |
 | `GET /admin/users`, `POST /admin/users`, `PUT /admin/users/{id}/status` | Admin |
 
 Loan products, fraud points and limits are in `application.yml`: 100,000 per transfer, 200,000 per account per day (India time) and 1,000,000 per deposit.

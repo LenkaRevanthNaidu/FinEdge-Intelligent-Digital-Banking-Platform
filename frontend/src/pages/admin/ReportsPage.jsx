@@ -25,7 +25,7 @@ export function ReportsPage() {
               <p className="muted">Checked {dateTime(data.checkedAt)}</p>
             </Card>
             <div className="grid">
-              <Stat label="Accounts checked" value={data.accountsChecked}>including the bank&apos;s own two</Stat>
+              <Stat label="Accounts checked" value={data.accountsChecked}>including the bank&apos;s own</Stat>
               <Stat label="Transactions checked" value={data.transactionsChecked} />
               <Stat label="Sum of all balances" value={money(data.sumOfAllBalances)}>must be zero</Stat>
             </div>

@@ -1,6 +1,7 @@
 package com.finedge.account.api;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -21,6 +22,9 @@ public interface AccountDirectory {
 
     /** False for a frozen account. Only a hint for the user: the real check is made after the lock. */
     boolean isActive(UUID accountId);
+
+    /** Every savings account, for daily interest. */
+    List<AccountRef> savingsAccounts();
 
     /** Account numbers by account id. */
     Map<UUID, String> accountNumbers(Collection<UUID> accountIds);

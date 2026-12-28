@@ -6,6 +6,7 @@ import com.finedge.transaction.domain.TransactionType;
 import com.finedge.transaction.service.LedgerService.Movement;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -26,28 +27,48 @@ class LoanPostingsAdapter implements LoanPostings {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public UUID payOut(UUID loanId, UUID officerId, UUID toAccountId, BigDecimal amount) {
-        return post(new Movement(TransactionType.LOAN_DISBURSEMENT, officerId, "loan:" + loanId,
-                AccountPostings.LOAN_ACCOUNT_ID, toAccountId, amount, "Loan paid out"));
+        postings.lock(List.of(AccountPostings.LOAN_ACCOUNT_ID, toAccountId));
+        return ledger.post(new Movement(TransactionType.LOAN_DISBURSEMENT, officerId, "loan:" + loanId,
+                AccountPostings.LOAN_ACCOUNT_ID, toAccountId, amount, "Loan paid out")).transactionId();
     }
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public UUID collect(UUID loanId, int instalmentNumber, UUID customerUserId, UUID fromAccountId,
-                        BigDecimal amount) {
-        return post(new Movement(TransactionType.LOAN_REPAYMENT, customerUserId,
-                "loan:" + loanId + ":" + instalmentNumber, fromAccountId, AccountPostings.LOAN_ACCOUNT_ID, amount,
-                "Loan instalment " + instalmentNumber));
+    public UUID collect(Instalment instalment, UUID fromAccountId) {
+        lockFor(fromAccountId);
+        return postInstalment(instalment, fromAccountId);
     }
 
-    /** The same key as above: an instalment can be collected once, whichever way it is paid. */
+    /** Asks first. An exception from debit would mark the caller's whole transaction for rollback. */
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public UUID collectOnline(UUID loanId, int instalmentNumber, UUID customerUserId, BigDecimal amount) {
-        return collect(loanId, instalmentNumber, customerUserId, AccountPostings.RAZORPAY_ACCOUNT_ID, amount);
+    public Optional<UUID> collectIfPossible(Instalment instalment, UUID fromAccountId) {
+        lockFor(fromAccountId);
+        return postings.canDebit(fromAccountId, instalment.total())
+                ? Optional.of(postInstalment(instalment, fromAccountId)) : Optional.empty();
     }
 
-    private UUID post(Movement movement) {
-        postings.lock(List.of(movement.fromAccountId(), movement.toAccountId()));
-        return ledger.post(movement).transactionId();
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public UUID collectOnline(Instalment instalment) {
+        return collect(instalment, AccountPostings.RAZORPAY_ACCOUNT_ID);
+    }
+
+    private void lockFor(UUID fromAccountId) {
+        postings.lock(List.of(fromAccountId, AccountPostings.LOAN_ACCOUNT_ID, AccountPostings.FEE_ACCOUNT_ID));
+    }
+
+    /** The key does not say how it was paid, so an instalment can be collected only once in total. */
+    private UUID postInstalment(Instalment instalment, UUID fromAccountId) {
+        String key = "loan:" + instalment.loanId() + ":" + instalment.number();
+        UUID transactionId = ledger.post(new Movement(TransactionType.LOAN_REPAYMENT, instalment.customerUserId(), key,
+                fromAccountId, AccountPostings.LOAN_ACCOUNT_ID, instalment.amount(),
+                "Loan instalment " + instalment.number())).transactionId();
+        if (instalment.lateFee().signum() > 0) {
+            ledger.post(new Movement(TransactionType.LATE_FEE, instalment.customerUserId(), key + ":fee",
+                    fromAccountId, AccountPostings.FEE_ACCOUNT_ID, instalment.lateFee(),
+                    "Late fee for loan instalment " + instalment.number()));
+        }
+        return transactionId;
     }
 }

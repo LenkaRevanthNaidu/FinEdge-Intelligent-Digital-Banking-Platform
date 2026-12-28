@@ -46,7 +46,7 @@ spring:
   task:
     scheduling:
       pool:
-        size: 2                  # the outbox relay and the Kafka retry timers
+        size: 3                  # the outbox relay, the Kafka retry timers and the day-end job
   servlet:
     multipart:
       max-file-size: 5MB
@@ -101,13 +101,19 @@ finedge:
   cache:
     account-summary-ttl: 60s
   loans:
-    bank-zone: ${finedge.transactions.bank-zone}
     minimum-amount: "10000.00"
     max-emi-share-of-income: "0.50"    # all monthly instalments together
+    late-fee: { percent: "2.00", grace-days: 3 }   # of the instalment, once, no interest on it
     products:
       PERSONAL: { annual-rate: "12.00", max-amount: "1000000.00", max-months: 60 }
       EDUCATION: { annual-rate: "9.00", max-amount: "2000000.00", max-months: 120 }
       HOME: { annual-rate: "8.50", max-amount: "10000000.00", max-months: 240 }
+  day-end:
+    automatic: true              # closes finished days by itself, also days on which the app was off
+    check-interval: 15m
+    savings-annual-rate: "3.00"  # calculated daily, paid on the last day of the month
+    simulation-enabled: ${DAY_END_SIMULATION:true}   # lets an administrator close days that are not over yet
+    max-days-per-request: 92
   fraud:
     alert-score: 50              # points from the rules below, added up
     high-severity-score: 80

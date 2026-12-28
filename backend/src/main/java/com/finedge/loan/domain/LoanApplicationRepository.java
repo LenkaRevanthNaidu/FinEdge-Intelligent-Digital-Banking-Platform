@@ -2,6 +2,7 @@ package com.finedge.loan.domain;
 
 import jakarta.persistence.LockModeType;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -28,6 +29,11 @@ public interface LoanApplicationRepository extends JpaRepository<LoanApplication
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select l from LoanApplication l where l.id = :id and l.customerId = :customerId")
     Optional<LoanApplication> lockOwn(UUID id, UUID customerId);
+
+    @Query("""
+            select distinct r.loan.id from LoanRepayment r
+            where r.paidAt is null and r.dueDate <= :day""")
+    List<UUID> findIdsWithUnpaidDueBy(LocalDate day);
 
     /** Null when there are none, as SQL's sum does. */
     @Query("""

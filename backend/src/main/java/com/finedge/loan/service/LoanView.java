@@ -17,20 +17,21 @@ public record LoanView(UUID id, UUID customerId, String customerName, UUID accou
                        Instant submittedAt, Instant decidedAt, String rejectionReason, List<Line> schedule) {
 
     public record Line(int number, LocalDate dueDate, BigDecimal principal, BigDecimal interest, BigDecimal amount,
-                       BigDecimal balanceAfter, Instant paidAt, boolean overdue) {
+                       BigDecimal balanceAfter, Instant paidAt, boolean overdue, BigDecimal lateFee,
+                       BigDecimal amountDue) {
     }
 
-    static LoanView from(LoanApplication loan, String customerName, LocalDate today) {
+    static LoanView from(LoanApplication loan, String customerName) {
         return new LoanView(loan.getId(), loan.getCustomerId(), customerName, loan.getAccountId(),
                 loan.getLoanType(), loan.getStatus(), loan.getAmount(), loan.getTermMonths(), loan.getAnnualRate(),
                 loan.getMonthlyInstalment(), loan.getMonthlyIncome(), loan.outstandingPrincipal(),
                 loan.getSubmittedAt(), loan.getDecidedAt(), loan.getRejectionReason(),
-                loan.getRepayments().stream().map(line -> line(line, today)).toList());
+                loan.getRepayments().stream().map(LoanView::line).toList());
     }
 
-    private static Line line(LoanRepayment line, LocalDate today) {
+    private static Line line(LoanRepayment line) {
         return new Line(line.getInstalmentNumber(), line.getDueDate(), line.getPrincipal(), line.getInterest(),
                 line.getAmount(), line.getBalanceAfter(), line.getPaidAt(),
-                !line.isPaid() && line.getDueDate().isBefore(today));
+                line.isLate() && !line.isPaid(), line.getLateFee(), line.amountDue());
     }
 }

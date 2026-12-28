@@ -3,12 +3,14 @@ package com.finedge.account.service;
 import com.finedge.account.api.AccountDirectory;
 import com.finedge.account.api.AccountPostings;
 import com.finedge.account.domain.AccountStatus;
+import com.finedge.account.domain.AccountType;
 import com.finedge.account.domain.BankAccount;
 import com.finedge.account.domain.BankAccountRepository;
 import com.finedge.account.domain.BankAccountRepository.AccountBalance;
 import com.finedge.customer.api.CustomerDirectory;
 import java.math.BigDecimal;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -59,6 +61,12 @@ class AccountLedgerAdapter implements AccountDirectory, AccountPostings {
 
     @Override
     @Transactional(readOnly = true)
+    public List<AccountRef> savingsAccounts() {
+        return accounts.findRefsByType(AccountType.SAVINGS);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Map<UUID, String> accountNumbers(Collection<UUID> accountIds) {
         return accounts.findRefs(accountIds).stream()
                 .collect(Collectors.toMap(AccountRef::id, AccountRef::accountNumber));
@@ -71,6 +79,12 @@ class AccountLedgerAdapter implements AccountDirectory, AccountPostings {
         if (accounts.lockAll(ids).size() != ids.size()) {
             throw new IllegalStateException("An account to lock does not exist");
         }
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean canDebit(UUID accountId, BigDecimal amount) {
+        return locked(accountId).canDebit(amount);
     }
 
     @Override

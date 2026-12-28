@@ -37,6 +37,10 @@
 - [x] Loan instalments through Razorpay, beside paying from an account. Tested with the same stand-in
 - [ ] One payment with real Razorpay test keys
 
+## Extra – Daily bank job
+- [x] Closing bank days: savings interest, automatic instalment collection, overdue mark, late fee
+- [x] Admin page that closes days ahead of time, so the job can be seen working
+
 ## Day 5 – Delivery
 - [ ] Dockerfiles, full Compose stack
 - [ ] GitHub Actions, SonarQube
@@ -62,8 +66,11 @@ Charts, role-editing screens, live customer data in the chatbot, SNS/SQS code. *
 - KYC identity numbers and files are stored unencrypted, and files are not scanned for viruses. Use invented data only.
 - Transfers have no reversal, and accounts cannot be closed. Confirming fraud freezes the account but does not return the money.
 - Every cash deposit locks the one cash account, and every loan payment the one loan account, so they run one at a time.
-- Loan income is declared by the customer and not checked. There is no automatic collection, late fee or early repayment.
+- Loan income is declared by the customer and not checked. There is no early repayment.
 - The loan account mixes principal and interest. Real books would post interest to an income account.
+- The daily job collects a whole instalment or nothing. It takes no part payments, and loans are not marked as bad debt after 90 days.
+- Savings interest has no tax deduction (TDS). If the job catches up after a month end, the days it missed do not yet earn interest on the interest paid for that month.
+- Days closed ahead of time cannot be taken back. Set `DAY_END_SIMULATION=false` to switch this off.
 - Fraud is found after the transfer, not blocked before it. Quick transfers after the fifth each raise their own alert.
 - A bank employee can unfreeze an account that a fraud analyst froze.
 - Dead-letter messages are logged and kept in Kafka, but there is no screen to send them again.

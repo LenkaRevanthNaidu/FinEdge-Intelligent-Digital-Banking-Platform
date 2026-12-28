@@ -19,6 +19,9 @@ public interface TransactionEvents {
     record DepositCompleted(UUID transactionId, UUID receiverUserId, String toAccountNumber, BigDecimal amount) {
     }
 
+    record InterestPaid(UUID transactionId, UUID receiverUserId, String toAccountNumber, BigDecimal amount) {
+    }
+
     record TopUpCompleted(UUID transactionId, UUID receiverUserId, String toAccountNumber, BigDecimal amount) {
     }
 }

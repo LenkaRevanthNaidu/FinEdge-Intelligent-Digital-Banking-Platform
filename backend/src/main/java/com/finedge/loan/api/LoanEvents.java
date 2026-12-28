@@ -1,6 +1,7 @@
 package com.finedge.loan.api;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.UUID;
 
 /** Kafka events of this module. Add fields if needed, but do not rename or remove any. */
@@ -16,6 +17,14 @@ public interface LoanEvents {
     }
 
     record LoanInstalmentPaid(UUID loanId, UUID customerUserId, int instalmentNumber, int termMonths,
-                              BigDecimal amount, boolean loanClosed) {
+                              BigDecimal amount, boolean loanClosed, BigDecimal lateFee, boolean automatic) {
+    }
+
+    record LoanInstalmentOverdue(UUID loanId, UUID customerUserId, int instalmentNumber, BigDecimal amount,
+                                 LocalDate dueDate, LocalDate lastDayWithoutFee) {
+    }
+
+    record LoanLateFeeCharged(UUID loanId, UUID customerUserId, int instalmentNumber, BigDecimal lateFee,
+                              BigDecimal amountDue) {
     }
 }

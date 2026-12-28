@@ -73,13 +73,22 @@ public class BankAccount {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "ACCOUNT_FROZEN",
                     "This account is frozen. Contact the bank.");
         }
-        // compareTo, never equals: equals treats 10.0 and 10.00 as different.
-        if (accountType != AccountType.INTERNAL && balance.compareTo(amount) < 0) {
+        if (!covers(amount)) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "INSUFFICIENT_FUNDS",
                     "The account balance is too low.");
         }
         balance = balance.subtract(amount);
         return balance;
+    }
+
+    /** The same rules as debit, for a caller that wants an answer instead of an error. */
+    public boolean canDebit(BigDecimal amount) {
+        return status == AccountStatus.ACTIVE && covers(amount);
+    }
+
+    private boolean covers(BigDecimal amount) {
+        // compareTo, never equals: equals treats 10.0 and 10.00 as different.
+        return accountType == AccountType.INTERNAL || balance.compareTo(amount) >= 0;
     }
 
     public BigDecimal credit(BigDecimal amount) {

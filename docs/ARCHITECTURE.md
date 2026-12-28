@@ -15,6 +15,8 @@ flowchart LR
         LOAN["loan (built)"] -->|LoanPostings| TXN
         PAY["payment (built)"] -->|TopUpPostings| TXN
         PAY -->|LoanInstalments| LOAN
+        DAY["dayend (built)"] -->|LoanCollections| LOAN
+        DAY -->|InterestPostings| TXN
         FRAUD["fraud (built)"] -->|AccountFreezing| ACC
         FRAUD -->|TransferHistory| TXN
         NOTE["notification (built)"]
@@ -53,6 +55,7 @@ finedge/
 │       │   ├── transaction/     transfers, ledger, beneficiaries: api/ web/ service/ domain/
 │       │   ├── payment/         adding money and paying instalments with Razorpay test mode
 │       │   ├── loan/            applications, EMI, repayments
+│       │   ├── dayend/          daily bank job: interest, collection, late fees
 │       │   ├── fraud/           rules, alerts, investigations: also messaging/ for Kafka
 │       │   └── notification/    messages made from events
 │       └── resources/
