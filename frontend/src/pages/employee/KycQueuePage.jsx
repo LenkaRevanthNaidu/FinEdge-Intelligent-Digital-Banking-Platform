@@ -14,16 +14,23 @@ export function KycQueuePage() {
         <Loaded from={queue}>
           {(data) => (data.items.length === 0 ? <Empty title="Nothing to review.">New documents of your customers appear here.</Empty> : (
             <>
-              <Table caption="Waiting submissions" rows={data.items} columns={[
-                { title: 'Customer', cell: (item) => <Link to={`/kyc/${item.id}`}>{item.customerName}</Link> },
-                { title: 'Document', cell: (item) => label(item.idType) },
-                { title: 'Sent', cell: (item) => dateTime(item.submittedAt) },
-              ]} />
+              <KycTable rows={data.items} />
               <Pager page={data} onChange={setPage} />
             </>
           ))}
         </Loaded>
       </Card>
     </>
+  )
+}
+
+/** Also on the dashboard. */
+export function KycTable({ rows }) {
+  return (
+    <Table caption="Waiting submissions" rows={rows} columns={[
+      { title: 'Customer', cell: (item) => <Link to={`/kyc/${item.id}`}>{item.customerName}</Link> },
+      { title: 'Document', cell: (item) => label(item.idType) },
+      { title: 'Sent', cell: (item) => dateTime(item.submittedAt) },
+    ]} />
   )
 }

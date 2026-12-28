@@ -1,15 +1,21 @@
 import { useState } from 'react'
-import { Link, useLocation } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { login } from '../api/client.js'
 import { AuthFrame } from '../components/AuthFrame.jsx'
 import { Button, ErrorNote, Field, Note } from '../components/ui.jsx'
 import { useAction } from '../lib/useAction.js'
 
 export function LoginPage() {
-  const registeredEmail = useLocation().state?.registeredEmail
+  const { state } = useLocation()
+  const navigate = useNavigate()
+  const registeredEmail = state?.registeredEmail
   const [email, setEmail] = useState(registeredEmail ?? '')
   const [password, setPassword] = useState('')
-  const signIn = useAction(() => login(email.trim(), password))
+  const signIn = useAction(async () => {
+    // Every login opens the dashboard, whatever address was open before. Going there first avoids a flash of that page.
+    navigate('/', { replace: true, state })
+    await login(email.trim(), password)
+  })
 
   return (
     <AuthFrame title="Log in">

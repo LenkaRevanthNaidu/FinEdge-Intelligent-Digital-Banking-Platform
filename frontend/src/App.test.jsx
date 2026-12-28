@@ -22,14 +22,14 @@ it('shows the login form at any address when nobody is logged in', () => {
 })
 
 it.each([
-  ['BANK_EMPLOYEE', ['KYC review', 'My customers'], 'KYC review'],
-  ['LOAN_OFFICER', ['Loan review', 'EMI calculator'], 'Loan review'],
-  ['FRAUD_ANALYST', ['Fraud alerts'], 'Fraud alerts'],
-  ['ADMIN', ['Reports', 'Users', 'Customers'], 'Reports'],
-])('%s gets only the menu and start page of the role', (role, items, start) => {
+  ['BANK_EMPLOYEE', ['Dashboard', 'KYC review', 'My customers']],
+  ['LOAN_OFFICER', ['Dashboard', 'Loan review', 'EMI calculator']],
+  ['FRAUD_ANALYST', ['Dashboard', 'Fraud alerts']],
+  ['ADMIN', ['Dashboard', 'Reports', 'Users', 'Customers']],
+])('%s gets a dashboard and only the menu of the role', (role, items) => {
   open('/', role)
   expect(menu()).toEqual(items)
-  expect(screen.getByRole('heading', { level: 1, name: start })).toBeTruthy()
+  expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeTruthy()
 })
 
 it('does not open a page of another role', () => {

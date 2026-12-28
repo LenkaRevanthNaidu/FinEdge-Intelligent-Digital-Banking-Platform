@@ -16,18 +16,25 @@ export function LoanQueuePage() {
         <Loaded from={loans}>
           {(data) => (data.items.length === 0 ? <Empty title={`No ${status.toLowerCase()} loans.`} /> : (
             <>
-              <Table caption={`${label(status)} loans`} rows={data.items} columns={[
-                { title: 'Loan', cell: (loan) => <Link to={`/loan-review/${loan.id}`}>{label(loan.type)} loan</Link> },
-                { title: 'Applied', cell: (loan) => date(loan.submittedAt) },
-                { title: 'Amount', align: 'end', cell: (loan) => money(loan.amount) },
-                { title: 'EMI', align: 'end', cell: (loan) => money(loan.monthlyInstalment) },
-                { title: 'Months', align: 'end', cell: (loan) => loan.termMonths },
-              ]} />
+              <LoanTable rows={data.items} caption={`${label(status)} loans`} />
               <Pager page={data} onChange={(next) => setView({ status, page: next })} />
             </>
           ))}
         </Loaded>
       </Card>
     </>
+  )
+}
+
+/** Also on the dashboard. */
+export function LoanTable({ rows, caption }) {
+  return (
+    <Table caption={caption} rows={rows} columns={[
+      { title: 'Loan', cell: (loan) => <Link to={`/loan-review/${loan.id}`}>{label(loan.type)} loan</Link> },
+      { title: 'Applied', cell: (loan) => date(loan.submittedAt) },
+      { title: 'Amount', align: 'end', cell: (loan) => money(loan.amount) },
+      { title: 'EMI', align: 'end', cell: (loan) => money(loan.monthlyInstalment) },
+      { title: 'Months', align: 'end', cell: (loan) => loan.termMonths },
+    ]} />
   )
 }
