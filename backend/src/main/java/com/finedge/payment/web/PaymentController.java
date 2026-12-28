@@ -2,12 +2,14 @@ package com.finedge.payment.web;
 
 import com.finedge.common.web.CurrentUser;
 import com.finedge.payment.domain.PaymentOrder;
+import com.finedge.payment.domain.PaymentOutcome;
 import com.finedge.payment.domain.PaymentStatus;
 import com.finedge.payment.service.PaymentService;
 import com.finedge.payment.service.PaymentService.Checkout;
 import com.finedge.payment.service.PaymentService.Settings;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -37,15 +39,20 @@ class PaymentController {
                         @NotNull @Positive @Digits(integer = 15, fraction = 2) BigDecimal amount) {
     }
 
+    record StartInstalmentRequest(@NotNull UUID loanId, @Min(1) int instalmentNumber) {
+    }
+
     record ConfirmRequest(@NotBlank @Size(max = 64) String razorpayPaymentId,
                           @NotBlank @Size(max = 128) String razorpaySignature) {
     }
 
-    record PaymentView(UUID id, UUID accountId, BigDecimal amount, PaymentStatus status, UUID transactionId,
+    record PaymentView(UUID id, UUID accountId, UUID loanId, Integer instalmentNumber,
+                       BigDecimal amount, PaymentStatus status, PaymentOutcome outcome, UUID transactionId,
                        Instant createdAt, Instant paidAt) {
 
         static PaymentView from(PaymentOrder order) {
-            return new PaymentView(order.getId(), order.getAccountId(), order.getAmount(), order.getStatus(),
+            return new PaymentView(order.getId(), order.getAccountId(), order.getLoanId(),
+                    order.getInstalmentNumber(), order.getAmount(), order.getStatus(), order.getOutcome(),
                     order.getTransactionId(), order.getCreatedAt(), order.getPaidAt());
         }
     }
@@ -68,6 +75,13 @@ class PaymentController {
     Checkout start(@Valid @RequestBody StartRequest request, Authentication authentication) {
         return payments.start(CurrentUser.id(authentication), request.accountId(),
                 request.amount().setScale(2, RoundingMode.UNNECESSARY));
+    }
+
+    @PostMapping("/loan-instalments")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('PAYMENT_CREATE')")
+    Checkout startInstalment(@Valid @RequestBody StartInstalmentRequest request, Authentication authentication) {
+        return payments.startInstalment(CurrentUser.id(authentication), request.loanId(), request.instalmentNumber());
     }
 
     @GetMapping("/orders")

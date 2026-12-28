@@ -122,3 +122,4 @@ finedge:
     base-url: https://api.razorpay.com
     minimum-amount: "1.00"
     maximum-amount: "100000.00"
+    maximum-instalment: "500000.00"   # Razorpay takes no more in one payment

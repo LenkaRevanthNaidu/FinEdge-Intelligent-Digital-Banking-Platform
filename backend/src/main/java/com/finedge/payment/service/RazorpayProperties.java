@@ -19,7 +19,8 @@ public record RazorpayProperties(
         String webhookSecret,
         @NotNull URI baseUrl,
         @NotNull @Positive BigDecimal minimumAmount,
-        @NotNull @Positive BigDecimal maximumAmount) {
+        @NotNull @Positive BigDecimal maximumAmount,
+        @NotNull @Positive BigDecimal maximumInstalment) {
 
     private static final String TEST_KEY_PREFIX = "rzp_test_";
 

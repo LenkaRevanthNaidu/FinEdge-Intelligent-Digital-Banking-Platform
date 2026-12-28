@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.finedge.account.api.AccountDirectory;
 import com.finedge.common.error.ApiException;
 import com.finedge.customer.api.CustomerDirectory;
+import com.finedge.loan.api.LoanInstalments;
+import com.finedge.loan.api.LoanInstalments.InstalmentDue;
 import com.finedge.payment.domain.PaymentOrder;
 import com.finedge.payment.domain.PaymentOrderRepository;
 import com.finedge.payment.service.RazorpayClient.Payment;
@@ -19,11 +21,12 @@ import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 /**
- * Talks to Razorpay and then lets TopUpService change the database. There is no @Transactional here on
+ * Talks to Razorpay and then lets SettlementService change the database. There is no @Transactional here on
  * purpose: a database connection must not be held while we wait for another company's server.
  */
 @Service
@@ -44,22 +47,24 @@ public class PaymentService {
 
     private final RazorpayClient razorpay;
     private final RazorpayProperties properties;
-    private final TopUpService topUps;
+    private final SettlementService settlement;
     private final PaymentOrderRepository orders;
     private final CustomerDirectory customers;
     private final AccountDirectory accounts;
+    private final LoanInstalments instalments;
     private final ObjectMapper json;
     private final Clock clock;
 
-    PaymentService(RazorpayClient razorpay, RazorpayProperties properties, TopUpService topUps,
+    PaymentService(RazorpayClient razorpay, RazorpayProperties properties, SettlementService settlement,
                    PaymentOrderRepository orders, CustomerDirectory customers, AccountDirectory accounts,
-                   ObjectMapper json, Clock clock) {
+                   LoanInstalments instalments, ObjectMapper json, Clock clock) {
         this.razorpay = razorpay;
         this.properties = properties;
-        this.topUps = topUps;
+        this.settlement = settlement;
         this.orders = orders;
         this.customers = customers;
         this.accounts = accounts;
+        this.instalments = instalments;
         this.json = json;
         this.clock = clock;
     }
@@ -85,10 +90,47 @@ public class PaymentService {
                             + properties.maximumAmount().toPlainString() + " at a time.");
         }
         UUID id = UUID.randomUUID();
-        long paise = TopUpService.toPaise(amount);
-        String razorpayOrderId = razorpay.createOrder(paise, id.toString());
-        orders.save(new PaymentOrder(id, customerId, accountId, amount, razorpayOrderId, clock.instant()));
-        return new Checkout(id, properties.keyId(), razorpayOrderId, paise, RazorpayClient.CURRENCY);
+        String razorpayOrderId = razorpay.createOrder(SettlementService.toPaise(amount), id.toString());
+        return checkout(orders.save(
+                new PaymentOrder(id, customerId, accountId, amount, razorpayOrderId, clock.instant())));
+    }
+
+    /**
+     * The loan decides the amount, never the browser. An unfinished order for this instalment is used again,
+     * and Razorpay accepts only one payment for an order, so two open tabs cannot both pay.
+     */
+    public Checkout startInstalment(UUID userId, UUID loanId, int number) {
+        requireEnabled();
+        InstalmentDue due = instalments.due(userId, loanId, number);
+        if (due.amount().compareTo(properties.maximumInstalment()) > 0) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "INSTALMENT_TOO_LARGE",
+                    "Razorpay accepts at most " + properties.maximumInstalment().toPlainString()
+                            + " at a time. Pay this instalment from your account.");
+        }
+        PaymentOrder order = orders.findByLoanIdAndInstalmentNumber(loanId, number)
+                .orElseGet(() -> newInstalmentOrder(customerId(userId), loanId, number, due));
+        if (settle(order).isPaid()) {
+            // An earlier attempt was paid after all, and settle has just recorded it.
+            throw new ApiException(HttpStatus.CONFLICT, "INSTALMENT_ALREADY_PAID", "This instalment is already paid.");
+        }
+        return checkout(order);
+    }
+
+    private PaymentOrder newInstalmentOrder(UUID customerId, UUID loanId, int number, InstalmentDue due) {
+        UUID id = UUID.randomUUID();
+        String razorpayOrderId = razorpay.createOrder(SettlementService.toPaise(due.amount()), id.toString());
+        try {
+            return orders.save(PaymentOrder.forInstalment(id, customerId, due.accountId(), loanId, number,
+                    due.amount(), razorpayOrderId, clock.instant()));
+        } catch (DataIntegrityViolationException ex) {
+            // Two clicks at the same moment. uk_payment_orders_instalment kept the first order, so use that one.
+            return orders.findByLoanIdAndInstalmentNumber(loanId, number).orElseThrow(() -> ex);
+        }
+    }
+
+    private Checkout checkout(PaymentOrder order) {
+        return new Checkout(order.getId(), properties.keyId(), order.getRazorpayOrderId(),
+                SettlementService.toPaise(order.getAmount()), RazorpayClient.CURRENCY);
     }
 
     /**
@@ -127,7 +169,7 @@ public class PaymentService {
         try {
             JsonNode event = json.readTree(body);
             if (PAID_EVENTS.contains(event.path("event").asText())) {
-                topUps.complete(json.treeToValue(event.at("/payload/payment/entity"), Payment.class));
+                settlement.complete(json.treeToValue(event.at("/payload/payment/entity"), Payment.class));
             }
         } catch (IOException ex) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_WEBHOOK", "The webhook could not be read.");
@@ -138,7 +180,7 @@ public class PaymentService {
         if (order.isPaid()) {
             return order;
         }
-        return collected(razorpay.paymentsOf(order.getRazorpayOrderId())).flatMap(topUps::complete).orElse(order);
+        return collected(razorpay.paymentsOf(order.getRazorpayOrderId())).flatMap(settlement::complete).orElse(order);
     }
 
     /** Razorpay captures by itself in most accounts. Where it does not, an authorized payment is captured here. */
@@ -164,7 +206,7 @@ public class PaymentService {
     private void requireEnabled() {
         if (!properties.enabled()) {
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "PAYMENTS_OFF",
-                    "Adding money is not set up. Put Razorpay test keys in .env and restart the backend.");
+                    "Razorpay is not set up. Put Razorpay test keys in .env and restart the backend.");
         }
     }
 

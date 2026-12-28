@@ -39,6 +39,13 @@ class LoanPostingsAdapter implements LoanPostings {
                 "Loan instalment " + instalmentNumber));
     }
 
+    /** The same key as above: an instalment can be collected once, whichever way it is paid. */
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public UUID collectOnline(UUID loanId, int instalmentNumber, UUID customerUserId, BigDecimal amount) {
+        return collect(loanId, instalmentNumber, customerUserId, AccountPostings.RAZORPAY_ACCOUNT_ID, amount);
+    }
+
     private UUID post(Movement movement) {
         postings.lock(List.of(movement.fromAccountId(), movement.toAccountId()));
         return ledger.post(movement).transactionId();

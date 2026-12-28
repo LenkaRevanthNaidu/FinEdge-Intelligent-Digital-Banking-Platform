@@ -33,6 +33,7 @@
 
 ## Extra – Payments
 - [x] "Add money" with Razorpay test mode: orders, signature check, webhook, ledger, page. Tested with a stand-in for Razorpay
+- [x] Loan instalments through Razorpay, beside paying from an account. Tested with the same stand-in
 - [ ] One payment with real Razorpay test keys
 
 ## Day 5 – Delivery
@@ -55,6 +56,7 @@ Charts, role-editing screens, live customer data in the chatbot, SNS/SQS code. *
 - There is no per-IP rate limit, password reset or email verification.
 - A refund made in Razorpay's dashboard does not take the money back out of the FinEdge account.
 - An order that was never paid stays pending in the customer's list.
+- An unfinished instalment order is tied to the Razorpay account that created it. After changing to keys of another Razorpay account, pay that instalment from a FinEdge account.
 - Every top-up locks the one Razorpay account, so they run one at a time.
 - KYC identity numbers and files are stored unencrypted, and files are not scanned for viruses. Use invented data only.
 - Transfers have no reversal, and accounts cannot be closed. Confirming fraud freezes the account but does not return the money.
