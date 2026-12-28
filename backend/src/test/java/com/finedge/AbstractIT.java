@@ -83,6 +83,7 @@ public abstract class AbstractIT {
         registry.add("finedge.razorpay.key-id", () -> FakeRazorpay.KEY_ID);
         registry.add("finedge.razorpay.key-secret", () -> FakeRazorpay.KEY_SECRET);
         registry.add("finedge.razorpay.webhook-secret", () -> FakeRazorpay.WEBHOOK_SECRET);
+        registry.add("finedge.day-end.automatic", () -> "false");   // DayEndIT closes days itself
         registry.add("finedge.kyc.storage-dir", () -> "target/test-kyc");
         registry.add("finedge.bootstrap-admin.email", () -> ADMIN_EMAIL);
         registry.add("finedge.bootstrap-admin.password", () -> PASSWORD);

@@ -23,7 +23,7 @@ beforeEach(() => {
     return new Response(JSON.stringify({
       '/loans/l1': {
         type: 'PERSONAL', status: 'ACTIVE', amount: '30000.00', termMonths: 3, annualRate: '12.00',
-        schedule: [{ number: 1, dueDate: '2027-01-28', amount: '10200.66' }],
+        schedule: [{ number: 1, dueDate: '2027-01-28', amount: '10200.66', lateFee: '0.00', amountDue: '10200.66' }],
       },
       '/accounts': [],
       '/payments/settings': { enabled: true },

@@ -7,23 +7,24 @@ Start here instead of reading the whole project. Paths are under `backend/src/ma
 | `auth` | `AuthService`, `TokenService`, `UserAdminService`, `SecurityConfig` | nothing | customer |
 | `customer` | `CustomerService`, `KycService`, `CustomerAssignmentService` | `CustomerDirectory` (find by id or user, names for a list), `CustomerOnboarding`, `StaffDirectory` | – |
 | `account` | `AccountService`, `AccountSummaryService` (Redis), `AccountLedgerAdapter` | `AccountDirectory` (find, ownership), `AccountPostings` (lock, debit, credit), `AccountFreezing`, `AccountNumber` | customer |
-| `transaction` | `MoneyMovementService` (rules), `LedgerService` (entries), `StatementService`, `ReconciliationService`, `BeneficiaryService` | `LoanPostings`, `TopUpPostings`, `TransferHistory`, `TransactionEvents` | account, customer |
-| `loan` | `LoanService`, `EmiCalculator`, `LoanApplication` | `LoanEvents`, `LoanInstalments` | account, customer, transaction |
+| `transaction` | `MoneyMovementService` (rules), `LedgerService` (entries), `StatementService`, `ReconciliationService`, `BeneficiaryService` | `LoanPostings`, `TopUpPostings`, `InterestPostings`, `TransferHistory`, `TransactionEvents` | account, customer |
+| `loan` | `LoanService`, `LoanCollectionService` (due instalments, late fees), `LoanPayments`, `EmiCalculator`, `LoanApplication` | `LoanEvents`, `LoanInstalments`, `LoanCollections` | account, customer, transaction |
 | `fraud` | `FraudListener` → `FraudDetectionService` → `FraudScorer`; `FraudInvestigationService` | `FraudEvents` | account, customer, transaction |
 | `payment` | `PaymentService` (Razorpay calls, signature, webhook) → `SettlementService` (database), `RazorpayClient`, `RazorpayProperties` (test keys only) | nothing | account, customer, transaction, loan |
+| `dayend` | `DayEndService` (closes a day), `SavingsInterestService`, `DayEndScheduler` | nothing | account, customer, transaction, loan |
 | `notification` | `NotificationListener` → `NotificationWriter`; `NotificationService` | nothing | events of transaction, loan, fraud |
 | `common` | see below | everything | – |
 
-`common`: `ApiException` (status, code, message) with `GlobalExceptionHandler`; `AuditService.record`; `CurrentUser.id` and `.has`; `PageResponse`; `messaging/` with `EventOutbox.add`, `OutboxRelay`, `EventReader`, `ProcessedEvents`; `config/` with money as JSON text, clock, cache and OpenAPI.
+`common`: `ApiException` (status, code, message) with `GlobalExceptionHandler`; `AuditService.record`; `CurrentUser.id` and `.has`; `PageResponse`; `messaging/` with `EventOutbox.add`, `OutboxRelay`, `EventReader`, `ProcessedEvents`; `config/` with money as JSON text, clock, cache and OpenAPI; `calendar/BankCalendar` with the bank's own date.
 
 ## Where to find things
 
 | Looking for | Go to |
 |---|---|
 | All endpoints and who may call them | `README.md`, section *API so far*, or Swagger UI while the app runs |
-| Limits, loan products, fraud points, cache time | `backend/src/main/resources/application.yml` |
-| Tables | `backend/src/main/resources/db/migration/`, V1 to V13 |
-| Permissions and roles | Migration V1, later ones in V5, V6 and V12 |
+| Limits, loan products, late fee, savings rate, fraud points, cache time | `backend/src/main/resources/application.yml` |
+| Tables | `backend/src/main/resources/db/migration/`, V1 to V14 |
+| Permissions and roles | Migration V1, later ones in V5, V6, V12 and V14 |
 | Test helpers | `AbstractIT` (login, staff, KYC, `eventually`), `BankingIT` (`holder("100.00")` is a verified customer with money), `FakeRazorpay` |
 
 ## The website
@@ -48,6 +49,7 @@ A new page needs one file in `pages/` and one line in `routes.jsx`.
 
 - Money is `BigDecimal`, moves only through `LedgerService`, and is text in JSON.
 - Ownership is checked in the service. Someone else's id gives 404.
+- Due dates use `BankCalendar.today()`, which can be ahead of the real date. Timestamps use the `Clock`.
 - A business error is an `ApiException` with a stable `code`.
 - An event is added to the outbox inside the business transaction. Consumers call `ProcessedEvents.markFirstTime` first.
 - The website never calculates money. It shows what the backend sends.

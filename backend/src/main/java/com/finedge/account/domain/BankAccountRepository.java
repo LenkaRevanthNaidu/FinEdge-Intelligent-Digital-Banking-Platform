@@ -49,6 +49,11 @@ public interface BankAccountRepository extends JpaRepository<BankAccount, UUID> 
             from BankAccount a where a.id in :ids""")
     List<AccountRef> findRefs(Collection<UUID> ids);
 
+    @Query("""
+            select new com.finedge.account.api.AccountDirectory$AccountRef(a.id, a.accountNumber, a.customerId)
+            from BankAccount a where a.accountType = :type order by a.accountNumber""")
+    List<AccountRef> findRefsByType(AccountType type);
+
     @Query("select new com.finedge.account.domain.BankAccountRepository$AccountBalance(a.id, a.balance) from BankAccount a")
     List<AccountBalance> findBalances();
 

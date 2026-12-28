@@ -57,6 +57,7 @@ export function LoanPage() {
               </Card>
               {data.schedule.length > 0 && (
                 <Card title="Repayment schedule">
+                  {data.status === 'ACTIVE' && <p className="muted">On the due date we collect each instalment from the account that received the loan. You can also pay earlier.</p>}
                   {razorpay.error && <ErrorNote>{razorpay.error.message}</ErrorNote>}
                   {notice && <Note tone="warning">{notice}</Note>}
                   <LoanSchedule schedule={data.schedule} action={(line) => (line === next
@@ -94,7 +95,7 @@ function PayDialog({ loanId, line, onClose, onPaid, onRazorpay }) {
       <Loaded from={accounts}>
         {() => (
           <div className="stack">
-            <p><strong>{money(line.amount)}</strong>, due {calendarDate(line.dueDate)}</p>
+            <p><strong>{money(line.amountDue)}</strong>, due {calendarDate(line.dueDate)}</p>
             {active.length === 0 && <Empty title="You have no active account to pay from." />}
             {active.length > 0 && (
               <Field label="Pay from">
@@ -107,7 +108,7 @@ function PayDialog({ loanId, line, onClose, onPaid, onRazorpay }) {
             )}
             {pay.error && <ErrorNote>{pay.error.message}</ErrorNote>}
             <div className="actions">
-              {active.length > 0 && <Button busy={pay.busy} onClick={pay.run}>Pay {money(line.amount)}</Button>}
+              {active.length > 0 && <Button busy={pay.busy} onClick={pay.run}>Pay {money(line.amountDue)}</Button>}
               {online.data?.enabled && (
                 <Button variant="secondary" disabled={pay.busy} onClick={onRazorpay}>Pay with Razorpay (test mode)</Button>
               )}

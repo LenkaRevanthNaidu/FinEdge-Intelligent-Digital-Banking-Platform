@@ -16,6 +16,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -138,6 +139,19 @@ public class LoanApplication {
         if (repayments.stream().allMatch(LoanRepayment::isPaid)) {
             this.status = LoanStatus.CLOSED;
         }
+    }
+
+    /** Unpaid instalments that should have been paid by the end of this day, oldest first. */
+    public List<LoanRepayment> unpaidDueBy(LocalDate day) {
+        return repayments.stream().filter(line -> !line.isPaid() && !line.getDueDate().isAfter(day)).toList();
+    }
+
+    public void markOverdue(LoanRepayment instalment) {
+        instalment.markOverdue();
+    }
+
+    public void chargeLateFee(LoanRepayment instalment, BigDecimal fee) {
+        instalment.chargeLateFee(fee);
     }
 
     /** Principal the customer still owes. Zero before the money is paid out. */

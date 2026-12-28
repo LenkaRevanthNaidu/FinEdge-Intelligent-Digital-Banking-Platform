@@ -20,8 +20,17 @@ public interface AccountPostings {
     /** What Razorpay owes the bank, the other side of every top-up. Created by migration V12. */
     UUID RAZORPAY_ACCOUNT_ID = new UUID(0, 3);
 
+    /** What the bank spends on interest for savings accounts. Created by migration V14. */
+    UUID INTEREST_ACCOUNT_ID = new UUID(0, 4);
+
+    /** Late fees that the bank earned. Created by migration V14. */
+    UUID FEE_ACCOUNT_ID = new UUID(0, 5);
+
     /** Makes other transactions wait until this one ends. Always lock every account in one call. */
     void lock(Collection<UUID> accountIds);
+
+    /** Whether debit would succeed. Only reliable for a locked account. */
+    boolean canDebit(UUID accountId, BigDecimal amount);
 
     /** Takes money out of a locked account and returns the new balance. */
     BigDecimal debit(UUID accountId, BigDecimal amount);

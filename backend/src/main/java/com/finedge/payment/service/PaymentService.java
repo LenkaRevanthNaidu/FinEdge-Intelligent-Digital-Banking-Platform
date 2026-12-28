@@ -9,6 +9,7 @@ import com.finedge.loan.api.LoanInstalments;
 import com.finedge.loan.api.LoanInstalments.InstalmentDue;
 import com.finedge.payment.domain.PaymentOrder;
 import com.finedge.payment.domain.PaymentOrderRepository;
+import com.finedge.payment.domain.PaymentOutcome;
 import com.finedge.payment.service.RazorpayClient.Payment;
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -97,7 +98,8 @@ public class PaymentService {
 
     /**
      * The loan decides the amount, never the browser. An unfinished order for this instalment is used again,
-     * and Razorpay accepts only one payment for an order, so two open tabs cannot both pay.
+     * and Razorpay accepts only one payment for an order, so two open tabs cannot both pay. Only a late fee
+     * leads to a second order, because Razorpay cannot change the amount of the first.
      */
     public Checkout startInstalment(UUID userId, UUID loanId, int number) {
         requireEnabled();
@@ -107,13 +109,19 @@ public class PaymentService {
                     "Razorpay accepts at most " + properties.maximumInstalment().toPlainString()
                             + " at a time. Pay this instalment from your account.");
         }
-        PaymentOrder order = orders.findByLoanIdAndInstalmentNumber(loanId, number)
-                .orElseGet(() -> newInstalmentOrder(customerId(userId), loanId, number, due));
-        if (settle(order).isPaid()) {
-            // An earlier attempt was paid after all, and settle has just recorded it.
-            throw new ApiException(HttpStatus.CONFLICT, "INSTALMENT_ALREADY_PAID", "This instalment is already paid.");
-        }
-        return checkout(order);
+        orders.findByLoanIdAndInstalmentNumber(loanId, number).stream().filter(earlier -> !earlier.isPaid())
+                .map(this::settle).filter(PaymentOrder::isPaid).findFirst().ifPresent(PaymentService::refuseSecondPayment);
+        return checkout(orders.findByLoanIdAndInstalmentNumberAndAmount(loanId, number, due.amount())
+                .orElseGet(() -> newInstalmentOrder(customerId(userId), loanId, number, due)));
+    }
+
+    /** An earlier attempt was paid after all, and settle has just recorded it. */
+    private static void refuseSecondPayment(PaymentOrder paid) {
+        throw paid.getOutcome() == PaymentOutcome.INSTALMENT_PAID
+                ? new ApiException(HttpStatus.CONFLICT, "INSTALMENT_ALREADY_PAID", "This instalment is already paid.")
+                : new ApiException(HttpStatus.CONFLICT, "EARLIER_PAYMENT_CREDITED",
+                        "Your earlier payment did not include the late fee, so it was added to your account. "
+                                + "Pay the instalment from your account.");
     }
 
     private PaymentOrder newInstalmentOrder(UUID customerId, UUID loanId, int number, InstalmentDue due) {
@@ -124,7 +132,8 @@ public class PaymentService {
                     due.amount(), razorpayOrderId, clock.instant()));
         } catch (DataIntegrityViolationException ex) {
             // Two clicks at the same moment. uk_payment_orders_instalment kept the first order, so use that one.
-            return orders.findByLoanIdAndInstalmentNumber(loanId, number).orElseThrow(() -> ex);
+            return orders.findByLoanIdAndInstalmentNumberAndAmount(loanId, number, due.amount())
+                    .orElseThrow(() -> ex);
         }
     }
 

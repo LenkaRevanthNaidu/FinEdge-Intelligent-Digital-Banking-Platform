@@ -2,13 +2,13 @@ package com.finedge.loan.service;
 
 import com.finedge.account.api.AccountDirectory;
 import com.finedge.common.audit.AuditService;
+import com.finedge.common.calendar.BankCalendar;
 import com.finedge.common.error.ApiException;
 import com.finedge.common.messaging.EventOutbox;
 import com.finedge.customer.api.CustomerDirectory;
 import com.finedge.customer.api.CustomerDirectory.CustomerSummary;
 import com.finedge.loan.api.LoanEvents;
 import com.finedge.loan.api.LoanEvents.LoanApproved;
-import com.finedge.loan.api.LoanEvents.LoanInstalmentPaid;
 import com.finedge.loan.api.LoanEvents.LoanRejected;
 import com.finedge.loan.api.LoanInstalments;
 import com.finedge.loan.domain.EmiCalculator;
@@ -23,7 +23,6 @@ import com.finedge.transaction.api.LoanPostings;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -57,11 +56,13 @@ public class LoanService implements LoanInstalments {
     private final AuditService audit;
     private final EventOutbox outbox;
     private final LoanProperties properties;
+    private final LoanPayments payments;
+    private final BankCalendar calendar;
     private final Clock clock;
 
     LoanService(LoanApplicationRepository loans, CustomerDirectory customers, AccountDirectory accounts,
                 LoanPostings postings, AuditService audit, EventOutbox outbox, LoanProperties properties,
-                Clock clock) {
+                LoanPayments payments, BankCalendar calendar, Clock clock) {
         this.loans = loans;
         this.customers = customers;
         this.accounts = accounts;
@@ -69,6 +70,8 @@ public class LoanService implements LoanInstalments {
         this.audit = audit;
         this.outbox = outbox;
         this.properties = properties;
+        this.payments = payments;
+        this.calendar = calendar;
         this.clock = clock;
     }
 
@@ -79,7 +82,7 @@ public class LoanService implements LoanInstalments {
     /** The EMI calculator. It saves nothing. */
     public Quote quote(LoanType type, BigDecimal amount, int termMonths) {
         Product product = productFor(type, amount, termMonths);
-        List<Instalment> schedule = EmiCalculator.schedule(amount, product.annualRate(), termMonths, today());
+        List<Instalment> schedule = EmiCalculator.schedule(amount, product.annualRate(), termMonths, calendar.today());
         BigDecimal interest = schedule.stream().map(Instalment::interest).reduce(BigDecimal.ZERO, BigDecimal::add);
         return new Quote(type, amount, termMonths, product.annualRate(), schedule.getFirst().amount(), interest,
                 amount.add(interest));
@@ -138,7 +141,7 @@ public class LoanService implements LoanInstalments {
     public LoanView approve(UUID officerId, UUID loanId) {
         LoanApplication loan = loans.lock(loanId).orElseThrow(LoanService::notFound);
         loan.approve(officerId, EmiCalculator.schedule(loan.getAmount(), loan.getAnnualRate(),
-                loan.getTermMonths(), today()), clock.instant());
+                loan.getTermMonths(), calendar.today()), clock.instant());
         loan.recordPayOut(postings.payOut(loanId, officerId, loan.getAccountId(), loan.getAmount()));
         audit.record(officerId, "LOAN_APPROVED", "LOAN", loanId, Map.of());
         outbox.add(LoanEvents.TOPIC, loanId, new LoanApproved(loanId, ownerOf(loan), loan.getAmount(),
@@ -169,8 +172,8 @@ public class LoanService implements LoanInstalments {
         }
         accounts.findOwnedBy(fromAccountId, customer.id()).orElseThrow(() ->
                 new ApiException(HttpStatus.NOT_FOUND, "ACCOUNT_NOT_FOUND", "Account not found."));
-        UUID transactionId = postings.collect(loanId, number, userId, fromAccountId, instalment.getAmount());
-        recordPayment(userId, loan, instalment, transactionId);
+        UUID transactionId = postings.collect(LoanPayments.toCollect(loan, instalment, userId), fromAccountId);
+        payments.record(userId, loan, instalment, transactionId, false);
         return view(loan);
     }
 
@@ -183,28 +186,20 @@ public class LoanService implements LoanInstalments {
         if (instalment.isPaid()) {
             throw new ApiException(HttpStatus.CONFLICT, "INSTALMENT_ALREADY_PAID", "This instalment is already paid.");
         }
-        return new InstalmentDue(instalment.getAmount(), loan.getAccountId());
+        return new InstalmentDue(instalment.amountDue(), loan.getAccountId());
     }
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public Optional<UUID> payOnline(UUID userId, UUID loanId, int number) {
+    public Optional<UUID> payOnline(UUID userId, UUID loanId, int number, BigDecimal paid) {
         LoanApplication loan = loans.lockOwn(loanId, customer(userId).id()).orElseThrow(LoanService::notFound);
         LoanRepayment instalment = loan.instalmentToPay(number);
-        if (instalment.isPaid()) {
+        if (instalment.isPaid() || instalment.amountDue().compareTo(paid) != 0) {
             return Optional.empty();
         }
-        UUID transactionId = postings.collectOnline(loanId, number, userId, instalment.getAmount());
-        recordPayment(userId, loan, instalment, transactionId);
+        UUID transactionId = postings.collectOnline(LoanPayments.toCollect(loan, instalment, userId));
+        payments.record(userId, loan, instalment, transactionId, false);
         return Optional.of(transactionId);
-    }
-
-    private void recordPayment(UUID userId, LoanApplication loan, LoanRepayment instalment, UUID transactionId) {
-        int number = instalment.getInstalmentNumber();
-        loan.recordPayment(instalment, transactionId, clock.instant());
-        audit.record(userId, "LOAN_INSTALMENT_PAID", "LOAN", loan.getId(), Map.of("instalment", number));
-        outbox.add(LoanEvents.TOPIC, loan.getId(), new LoanInstalmentPaid(loan.getId(), userId, number,
-                loan.getTermMonths(), instalment.getAmount(), loan.getStatus() == LoanStatus.CLOSED));
     }
 
     private Product productFor(LoanType type, BigDecimal amount, int termMonths) {
@@ -234,15 +229,11 @@ public class LoanService implements LoanInstalments {
 
     private LoanView view(LoanApplication loan) {
         CustomerSummary owner = customers.findById(loan.getCustomerId()).orElseThrow();
-        return LoanView.from(loan, owner.fullName(), today());
+        return LoanView.from(loan, owner.fullName());
     }
 
     private UUID ownerOf(LoanApplication loan) {
         return customers.findById(loan.getCustomerId()).orElseThrow().userId();
-    }
-
-    private LocalDate today() {
-        return LocalDate.now(clock.withZone(properties.bankZone()));
     }
 
     private CustomerSummary customer(UUID userId) {

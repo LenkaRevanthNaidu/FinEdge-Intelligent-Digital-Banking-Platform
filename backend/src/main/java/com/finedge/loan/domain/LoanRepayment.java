@@ -48,6 +48,12 @@ public class LoanRepayment {
 
     private Instant paidAt;
 
+    /** The first day after the due date. Set by the day-end job, and kept after a late payment. */
+    private LocalDate overdueSince;
+
+    @Column(nullable = false)
+    private BigDecimal lateFee = BigDecimal.ZERO.setScale(2);
+
     private UUID transactionId;
 
     protected LoanRepayment() {
@@ -66,6 +72,27 @@ public class LoanRepayment {
     void markPaid(UUID paidWithTransaction, Instant now) {
         this.transactionId = paidWithTransaction;
         this.paidAt = now;
+    }
+
+    void markOverdue() {
+        this.overdueSince = dueDate.plusDays(1);
+    }
+
+    /** Once per instalment and never on an earlier fee, so a debt cannot grow by itself. */
+    void chargeLateFee(BigDecimal fee) {
+        this.lateFee = fee;
+    }
+
+    public boolean isLate() {
+        return overdueSince != null;
+    }
+
+    public boolean hasLateFee() {
+        return lateFee.signum() > 0;
+    }
+
+    public BigDecimal amountDue() {
+        return amount.add(lateFee);
     }
 
     public boolean isPaid() {
@@ -94,6 +121,10 @@ public class LoanRepayment {
 
     public BigDecimal getBalanceAfter() {
         return balanceAfter;
+    }
+
+    public BigDecimal getLateFee() {
+        return lateFee;
     }
 
     public Instant getPaidAt() {

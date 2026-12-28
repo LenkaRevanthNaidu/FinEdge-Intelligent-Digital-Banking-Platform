@@ -55,11 +55,13 @@ class SettlementService {
         }
         UUID userId = customers.findById(order.getCustomerId()).orElseThrow().userId();
         Optional<UUID> instalmentPaid = order.isForInstalment()
-                ? instalments.payOnline(userId, order.getLoanId(), order.getInstalmentNumber()) : Optional.empty();
+                ? instalments.payOnline(userId, order.getLoanId(), order.getInstalmentNumber(),
+                        order.getAmount()) : Optional.empty();
         if (instalmentPaid.isPresent()) {
             order.markPaid(payment.id(), instalmentPaid.get(), PaymentOutcome.INSTALMENT_PAID, clock.instant());
         } else {
-            // Adding money, or an instalment that was paid from an account while Razorpay's window was open.
+            // Adding money, or an instalment that was paid from an account, or got a late fee, while Razorpay's
+            // window was open.
             // The customer has paid Razorpay, so the money must not disappear: it goes to their account.
             UUID transactionId = postings.receive(order.getId(), userId, order.getAccountId(), order.getAmount());
             order.markPaid(payment.id(), transactionId, PaymentOutcome.ACCOUNT_CREDITED, clock.instant());
