@@ -10,13 +10,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.finedge.AbstractIT;
 import jakarta.servlet.http.Cookie;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -89,7 +85,7 @@ class AuthFlowIT extends AbstractIT {
     @Test
     void parallelRegistrationsCreateOneUser() throws Exception {
         String email = newEmail();
-        assertThat(inParallel(() -> register(email).andReturn().getResponse().getStatus()))
+        assertThat(twice(() -> register(email).andReturn().getResponse().getStatus()))
                 .containsExactlyInAnyOrder(201, 409);
     }
 
@@ -150,7 +146,7 @@ class AuthFlowIT extends AbstractIT {
         String email = newEmail();
         register(email);
         Cookie token = refreshCookie(email);
-        assertThat(inParallel(() -> refresh(token).andReturn().getResponse().getStatus()))
+        assertThat(twice(() -> refresh(token).andReturn().getResponse().getStatus()))
                 .containsExactlyInAnyOrder(200, 401);
     }
 
@@ -193,13 +189,7 @@ class AuthFlowIT extends AbstractIT {
         return mvc.perform(post("/api/v1/auth/refresh").cookie(token));
     }
 
-    private static List<Integer> inParallel(Callable<Integer> request) throws Exception {
-        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
-            List<Integer> statuses = new ArrayList<>();
-            for (Future<Integer> future : pool.invokeAll(List.of(request, request))) {
-                statuses.add(future.get());
-            }
-            return statuses;
-        }
+    private static List<Integer> twice(Callable<Integer> request) throws Exception {
+        return inParallel(List.of(request, request));
     }
 }

@@ -1,5 +1,6 @@
 package com.finedge.customer.domain;
 
+import com.finedge.common.error.ApiException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -14,6 +15,7 @@ import java.time.LocalDate;
 import java.util.UUID;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
+import org.springframework.http.HttpStatus;
 
 @Entity
 @Table(name = "customers")
@@ -43,6 +45,9 @@ public class Customer {
     @Column(nullable = false)
     private KycStatus kycStatus;
 
+    /** The bank employee responsible for this customer, or null. */
+    private UUID assignedEmployeeId;
+
     @Version
     private long version;
 
@@ -64,6 +69,38 @@ public class Customer {
         this.phone = phone;
         this.dateOfBirth = dateOfBirth;
         this.kycStatus = KycStatus.NOT_SUBMITTED;
+    }
+
+    public void assignTo(UUID employeeId) {
+        this.assignedEmployeeId = employeeId;
+    }
+
+    void markKycVerified() {
+        this.kycStatus = KycStatus.VERIFIED;
+    }
+
+    void markKycRejected() {
+        this.kycStatus = KycStatus.REJECTED;
+    }
+
+    public void markKycPending() {
+        if (kycStatus == KycStatus.PENDING_REVIEW || kycStatus == KycStatus.VERIFIED) {
+            throw kycNotAllowed();
+        }
+        this.kycStatus = KycStatus.PENDING_REVIEW;
+    }
+
+    public static ApiException kycNotAllowed() {
+        return new ApiException(HttpStatus.CONFLICT, "KYC_NOT_ALLOWED",
+                "Your KYC is already waiting for review or verified.");
+    }
+
+    public String fullName() {
+        return firstName + " " + lastName;
+    }
+
+    public UUID getAssignedEmployeeId() {
+        return assignedEmployeeId;
     }
 
     public UUID getId() {

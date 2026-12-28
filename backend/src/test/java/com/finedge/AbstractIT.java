@@ -1,17 +1,28 @@
 package com.finedge;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.TimeZone;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -26,6 +37,7 @@ import org.testcontainers.utility.DockerImageName;
 public abstract class AbstractIT {
 
     protected static final String ADMIN_EMAIL = "admin@test.local";
+    protected static final byte[] SAMPLE_PDF = "%PDF-1.4 simulated document".getBytes(StandardCharsets.US_ASCII);
     protected static final String PASSWORD = "correct-horse-battery";
 
     private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>(
@@ -50,6 +62,7 @@ public abstract class AbstractIT {
         registry.add("spring.datasource.password", POSTGRES::getPassword);
         registry.add("finedge.security.jwt-secret", () -> "dGVzdC1vbmx5LXNlY3JldC10aGF0LWlzLWxvbmctZW5vdWdoLTEyMw==");
         registry.add("finedge.security.refresh-cookie-secure", () -> "true");
+        registry.add("finedge.kyc.storage-dir", () -> "target/test-kyc");
         registry.add("finedge.bootstrap-admin.email", () -> ADMIN_EMAIL);
         registry.add("finedge.bootstrap-admin.password", () -> PASSWORD);
     }
@@ -80,6 +93,72 @@ public abstract class AbstractIT {
     protected Cookie refreshCookie(String email) throws Exception {
         return login(email, PASSWORD).andExpect(status().isOk()).andReturn()
                 .getResponse().getCookie("finedge_refresh");
+    }
+
+    /** Registers a customer and returns their Authorization header. */
+    protected String newCustomer() throws Exception {
+        String email = newEmail();
+        register(email).andExpect(status().isCreated());
+        return bearer(accessToken(email));
+    }
+
+    protected String admin() throws Exception {
+        return bearer(accessToken(ADMIN_EMAIL));
+    }
+
+    protected Employee newEmployee() throws Exception {
+        String email = newEmail();
+        String id = read(mvc.perform(post("/api/v1/admin/users").header("Authorization", admin())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"%s\",\"password\":\"%s\",\"role\":\"BANK_EMPLOYEE\"}"
+                        .formatted(email, PASSWORD)))
+                .andExpect(status().isCreated()).andReturn(), "$.id");
+        return new Employee(id, bearer(accessToken(email)));
+    }
+
+    protected record Employee(String id, String authorization) {
+    }
+
+    protected String customerId(String authorization) throws Exception {
+        return read(getJson("/api/v1/customers/me", authorization).andExpect(status().isOk()).andReturn(), "$.id");
+    }
+
+    protected ResultActions assign(String customerId, String employeeId) throws Exception {
+        return putJson("/api/v1/customers/" + customerId + "/assignment", admin(),
+                "{\"employeeId\":\"" + employeeId + "\"}");
+    }
+
+    protected ResultActions submitKyc(String authorization) throws Exception {
+        return mvc.perform(multipart("/api/v1/kyc/submissions")
+                .file(new MockMultipartFile("identityProof", "passport.pdf", "application/pdf", SAMPLE_PDF))
+                .file(new MockMultipartFile("addressProof", "bill.pdf", "application/pdf", SAMPLE_PDF))
+                .param("idType", "PASSPORT").param("idNumber", "SIM1234567").param("address", "1 Test Street, Pune")
+                .header("Authorization", authorization));
+    }
+
+    protected ResultActions getJson(String path, String authorization) throws Exception {
+        return mvc.perform(get(path).header("Authorization", authorization));
+    }
+
+    protected ResultActions postJson(String path, String authorization, String json) throws Exception {
+        return mvc.perform(post(path).header("Authorization", authorization)
+                .contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    protected ResultActions putJson(String path, String authorization, String json) throws Exception {
+        return mvc.perform(put(path).header("Authorization", authorization)
+                .contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    /** Runs all calls at the same time and returns their HTTP statuses. */
+    protected static List<Integer> inParallel(List<Callable<Integer>> requests) throws Exception {
+        try (ExecutorService pool = Executors.newFixedThreadPool(requests.size())) {
+            List<Integer> statuses = new ArrayList<>();
+            for (Future<Integer> future : pool.invokeAll(requests)) {
+                statuses.add(future.get());
+            }
+            return statuses;
+        }
     }
 
     protected static String read(MvcResult result, String path) throws Exception {

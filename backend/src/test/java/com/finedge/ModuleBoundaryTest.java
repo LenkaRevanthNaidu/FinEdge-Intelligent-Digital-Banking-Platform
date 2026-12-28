@@ -1,26 +1,39 @@
 package com.finedge;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
+import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
+import java.util.List;
 
 /** Fails the build when one module reaches into another module's internals. */
 @AnalyzeClasses(packages = "com.finedge", importOptions = ImportOption.DoNotIncludeTests.class)
 class ModuleBoundaryTest {
 
+    private static final List<String> MODULES = List.of("auth", "customer", "account", "transaction");
+
     @ArchTest
-    static final ArchRule authUsesOnlyTheCustomerApi = noClasses().that().resideInAPackage("..finedge.auth..")
+    static void modulesUseOnlyEachOthersApiPackage(JavaClasses classes) {
+        for (String module : MODULES) {
+            String root = "com.finedge." + module;
+            noClasses().that().resideOutsideOfPackage(root + "..")
+                    .should().dependOnClassesThat().resideInAnyPackage(root, root + ".config..", root + ".domain..",
+                            root + ".service..", root + ".storage..", root + ".web..")
+                    .check(classes);
+        }
+    }
+
+    /** With no cycles, a module can be moved out without dragging the others along. */
+    @ArchTest
+    static final ArchRule modulesHaveNoCircularDependencies =
+            slices().matching("com.finedge.(*)..").should().beFreeOfCycles();
+
+    @ArchTest
+    static final ArchRule commonDependsOnNoModule = noClasses().that().resideInAPackage("com.finedge.common..")
             .should().dependOnClassesThat().resideInAnyPackage(
-                    "..finedge.customer.domain..", "..finedge.customer.service..", "..finedge.customer.web..");
-
-    @ArchTest
-    static final ArchRule customerDoesNotDependOnAuth = noClasses().that().resideInAPackage("..finedge.customer..")
-            .should().dependOnClassesThat().resideInAPackage("..finedge.auth..");
-
-    @ArchTest
-    static final ArchRule commonDependsOnNoModule = noClasses().that().resideInAPackage("..finedge.common..")
-            .should().dependOnClassesThat().resideInAnyPackage("..finedge.auth..", "..finedge.customer..");
+                    MODULES.stream().map(module -> "com.finedge." + module + "..").toArray(String[]::new));
 }
