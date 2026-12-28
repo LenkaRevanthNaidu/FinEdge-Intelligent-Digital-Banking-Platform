@@ -11,6 +11,7 @@ A portfolio **simulation** of a digital bank. It never touches real money or rea
 - [Day 3 lesson and interview questions](docs/DAY-3-LESSON.md)
 - [Day 4 lesson and interview questions: React](docs/DAY-4-LESSON.md)
 - [Daily bank job lesson: interest, overdue loans and late fees](docs/DAY-END-LESSON.md)
+- [Reversal lesson: undoing a wrong or stolen transfer](docs/REVERSALS-LESSON.md)
 
 ## What you need
 
@@ -130,7 +131,8 @@ npx newman run docs/postman/FinEdge.postman_collection.json --working-dir docs/p
 | `POST /loans`, `GET /loans`, `POST /loans/{id}/repayments/{number}/pay` | Customer |
 | `GET /loans/{id}` | Owner or loan officer |
 | `GET /loans/review?status=`, `POST /loans/{id}/approve`, `.../reject` | Loan officer |
-| `GET /fraud/alerts?status=`, `GET /fraud/alerts/{id}`, `POST .../investigate`, `.../freeze-account`, `.../close` | Fraud analyst |
+| `GET /fraud/alerts?status=`, `GET /fraud/alerts/{id}`, `POST .../investigate`, `.../freeze-account`, `.../close`, `.../return-money` (needs an `Idempotency-Key` header) | Fraud analyst |
+| `POST /transfers/{id}/reversals` (needs an `Idempotency-Key` header) | Employee assigned to the sender |
 | `GET /notifications`, `GET /notifications/unread-count`, `POST /notifications/{id}/read` | Any logged-in user, own only |
 | `GET /payments/settings`, `GET`, `POST /payments/orders`, `POST /payments/orders/{id}/confirm`, `.../check` | Customer, own only |
 | `POST /payments/loan-instalments` | Customer, for own loans |

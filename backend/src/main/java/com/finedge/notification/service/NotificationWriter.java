@@ -18,6 +18,7 @@ import com.finedge.transaction.api.TransactionEvents.DepositCompleted;
 import com.finedge.transaction.api.TransactionEvents.InterestPaid;
 import com.finedge.transaction.api.TransactionEvents.TopUpCompleted;
 import com.finedge.transaction.api.TransactionEvents.TransferCompleted;
+import com.finedge.transaction.api.TransactionEvents.TransferReversed;
 import java.math.BigDecimal;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -46,6 +47,7 @@ public class NotificationWriter {
         }
         switch (event.type()) {
             case "TransferCompleted" -> transfer(event, reader.data(event, TransferCompleted.class));
+            case "TransferReversed" -> reversed(event, reader.data(event, TransferReversed.class));
             case "DepositCompleted" -> deposit(event, reader.data(event, DepositCompleted.class));
             case "TopUpCompleted" -> topUp(event, reader.data(event, TopUpCompleted.class));
             case "LoanApproved" -> loanApproved(event, reader.data(event, LoanApproved.class));
@@ -68,6 +70,17 @@ public class NotificationWriter {
             save(event, transfer.receiverUserId(), NotificationType.TRANSACTION, "Money received",
                     "You received " + money(transfer.amount()) + " in account "
                             + masked(transfer.toAccountNumber()) + ".");
+        }
+    }
+
+    private void reversed(EventEnvelope event, TransferReversed reversal) {
+        save(event, reversal.senderUserId(), NotificationType.TRANSACTION, "Money returned",
+                money(reversal.amount()) + " of your transfer to account " + masked(reversal.receiverAccountNumber())
+                        + " was returned to account " + masked(reversal.senderAccountNumber()) + ".");
+        if (!reversal.betweenOwnAccounts()) {
+            save(event, reversal.receiverUserId(), NotificationType.TRANSACTION, "Transfer reversed",
+                    "The bank took " + money(reversal.amount()) + " from account "
+                            + masked(reversal.receiverAccountNumber()) + " and returned it to its sender.");
         }
     }
 

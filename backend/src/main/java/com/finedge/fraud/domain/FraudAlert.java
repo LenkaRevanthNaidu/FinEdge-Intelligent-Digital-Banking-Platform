@@ -108,6 +108,17 @@ public class FraudAlert {
         }
     }
 
+    /** Money is returned only after the decision, and by the analyst who made it. */
+    public void requireConfirmedBy(UUID analystId) {
+        if (status != FraudAlertStatus.CONFIRMED_FRAUD) {
+            throw new ApiException(HttpStatus.CONFLICT, "FRAUD_NOT_CONFIRMED", "Confirm the fraud first.");
+        }
+        if (!investigation.getAnalystId().equals(analystId)) {
+            throw new ApiException(HttpStatus.CONFLICT, "NOT_YOUR_INVESTIGATION",
+                    "Only the analyst who confirmed this fraud can return the money.");
+        }
+    }
+
     public UUID getId() {
         return id;
     }

@@ -67,6 +67,12 @@ class AccountLedgerAdapter implements AccountDirectory, AccountPostings {
 
     @Override
     @Transactional(readOnly = true)
+    public Optional<AccountRef> findById(UUID accountId) {
+        return accounts.findRefs(List.of(accountId)).stream().findFirst();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Map<UUID, String> accountNumbers(Collection<UUID> accountIds) {
         return accounts.findRefs(accountIds).stream()
                 .collect(Collectors.toMap(AccountRef::id, AccountRef::accountNumber));
@@ -89,6 +95,12 @@ class AccountLedgerAdapter implements AccountDirectory, AccountPostings {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
+    public BigDecimal balance(UUID accountId) {
+        return locked(accountId).getBalance();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
     public BigDecimal debit(UUID accountId, BigDecimal amount) {
         BankAccount account = locked(accountId);
         changes.announce(account);
@@ -101,6 +113,22 @@ class AccountLedgerAdapter implements AccountDirectory, AccountPostings {
         BankAccount account = locked(accountId);
         changes.announce(account);
         return account.credit(amount);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public BigDecimal debitEvenIfFrozen(UUID accountId, BigDecimal amount) {
+        BankAccount account = locked(accountId);
+        changes.announce(account);
+        return account.debitEvenIfFrozen(amount);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public BigDecimal creditEvenIfFrozen(UUID accountId, BigDecimal amount) {
+        BankAccount account = locked(accountId);
+        changes.announce(account);
+        return account.creditEvenIfFrozen(amount);
     }
 
     @Override

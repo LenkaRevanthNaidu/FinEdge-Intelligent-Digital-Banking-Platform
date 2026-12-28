@@ -6,7 +6,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * The only way to change a balance. Both changing methods must run inside the caller's transaction,
+ * The only way to change a balance. All changing methods must run inside the caller's transaction,
  * so the balances and the ledger entries are saved together or not at all.
  */
 public interface AccountPostings {
@@ -32,11 +32,19 @@ public interface AccountPostings {
     /** Whether debit would succeed. Only reliable for a locked account. */
     boolean canDebit(UUID accountId, BigDecimal amount);
 
+    /** The balance of a locked account. */
+    BigDecimal balance(UUID accountId);
+
     /** Takes money out of a locked account and returns the new balance. */
     BigDecimal debit(UUID accountId, BigDecimal amount);
 
     /** Puts money into a locked account and returns the new balance. */
     BigDecimal credit(UUID accountId, BigDecimal amount);
+
+    /** Only for returning stolen money: confirmed fraud leaves accounts frozen. Never makes a balance negative. */
+    BigDecimal debitEvenIfFrozen(UUID accountId, BigDecimal amount);
+
+    BigDecimal creditEvenIfFrozen(UUID accountId, BigDecimal amount);
 
     /** Every stored balance, for reconciliation. */
     Map<UUID, BigDecimal> storedBalances();

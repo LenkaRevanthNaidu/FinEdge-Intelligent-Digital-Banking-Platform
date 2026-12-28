@@ -41,6 +41,10 @@
 - [x] Closing bank days: savings interest, automatic instalment collection, overdue mark, late fee
 - [x] Admin page that closes days ahead of time, so the job can be seen working
 
+## Extra – Reversals
+- [x] Return a confirmed fraud (analyst) or a wrong transfer (assigned employee) with opposite ledger entries, also in parts
+- [x] Buttons on the fraud alert and in the customer's transactions, notifications for both customers
+
 ## Day 5 – Delivery
 - [ ] Dockerfiles, full Compose stack
 - [ ] GitHub Actions, SonarQube
@@ -64,7 +68,11 @@ Charts, role-editing screens, live customer data in the chatbot, SNS/SQS code. *
 - An unfinished instalment order is tied to the Razorpay account that created it. After changing to keys of another Razorpay account, pay that instalment from a FinEdge account.
 - Every top-up locks the one Razorpay account, so they run one at a time.
 - KYC identity numbers and files are stored unencrypted, and files are not scanned for viruses. Use invented data only.
-- Transfers have no reversal, and accounts cannot be closed. Confirming fraud freezes the account but does not return the money.
+- Accounts cannot be closed.
+- A reversal takes only what the receiver still has. Money that the receiver already passed on is not followed to the next account, and the bank does not pay the difference.
+- Confirming fraud freezes the sender's account, not the receiver's. Until the analyst returns the money, the receiver can still spend it.
+- The receiver's consent to a reversal is a tick by the employee. The receiver does not confirm it in the app.
+- Only transfers can be reversed, not deposits, loan payments or top-ups.
 - Every cash deposit locks the one cash account, and every loan payment the one loan account, so they run one at a time.
 - Loan income is declared by the customer and not checked. There is no early repayment.
 - The loan account mixes principal and interest. Real books would post interest to an income account.

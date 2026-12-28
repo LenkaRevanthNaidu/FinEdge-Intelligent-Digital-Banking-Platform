@@ -34,6 +34,9 @@ public class BankTransaction {
 
     private String description;
 
+    /** Only for a REVERSAL: the transfer whose money it returns. The transfer itself never changes. */
+    private UUID reversesTransactionId;
+
     @Column(nullable = false)
     private Instant createdAt;
 
@@ -41,11 +44,12 @@ public class BankTransaction {
     }
 
     public BankTransaction(TransactionType type, UUID initiatedBy, String idempotencyKey, String description,
-                           Instant createdAt) {
+                           UUID reversesTransactionId, Instant createdAt) {
         this.type = type;
         this.initiatedBy = initiatedBy;
         this.idempotencyKey = idempotencyKey;
         this.description = description;
+        this.reversesTransactionId = reversesTransactionId;
         this.createdAt = createdAt;
     }
 
@@ -59,6 +63,10 @@ public class BankTransaction {
 
     public String getDescription() {
         return description;
+    }
+
+    public UUID getReversesTransactionId() {
+        return reversesTransactionId;
     }
 
     public Instant getCreatedAt() {

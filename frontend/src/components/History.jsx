@@ -4,7 +4,7 @@ import { TransactionTable } from './TransactionTable.jsx'
 import { Button, Field, Loaded, Pager } from './ui.jsx'
 
 /** One account's transactions with a date filter and pages. Give it key={accountId}. */
-export function History({ accountId }) {
+export function History({ accountId, onReverse }) {
   const [filter, setFilter] = useState({ from: '', to: '', page: 0 })
   const query = new URLSearchParams({ page: filter.page, size: 20 })
   if (filter.from) query.set('from', filter.from)
@@ -27,7 +27,7 @@ export function History({ accountId }) {
       <Loaded from={history}>
         {(page) => (
           <div>
-            <TransactionTable lines={page.items} empty={filtered ? 'Nothing between these dates.' : 'No transactions yet.'} />
+            <TransactionTable lines={page.items} onReverse={onReverse} empty={filtered ? 'Nothing between these dates.' : 'No transactions yet.'} />
             <Pager page={page} onChange={(number) => change({ page: number })} />
           </div>
         )}
