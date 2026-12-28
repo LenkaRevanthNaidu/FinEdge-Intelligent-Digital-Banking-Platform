@@ -26,13 +26,15 @@ public class AccountService {
     private final AccountDirectory directory;
     private final CustomerDirectory customers;
     private final AuditService audit;
+    private final AccountChanges changes;
 
     AccountService(BankAccountRepository accounts, AccountDirectory directory, CustomerDirectory customers,
-                   AuditService audit) {
+                   AuditService audit, AccountChanges changes) {
         this.accounts = accounts;
         this.directory = directory;
         this.customers = customers;
         this.audit = audit;
+        this.changes = changes;
     }
 
     @Transactional
@@ -56,6 +58,7 @@ public class AccountService {
             // Two requests passed the check together. uk_bank_accounts_customer_type stopped the second.
             throw alreadyOpen(type);
         }
+        changes.announce(account);
         audit.record(userId, "ACCOUNT_OPENED", "BANK_ACCOUNT", account.getId(), Map.of("type", type.name()));
         return account;
     }
@@ -85,6 +88,7 @@ public class AccountService {
         directory.findVisibleTo(accountId, employeeId).orElseThrow(AccountService::notFound);
         BankAccount account = accounts.lockAll(List.of(accountId)).getFirst();
         account.changeStatus(status);
+        changes.announce(account);
         audit.record(employeeId, "ACCOUNT_STATUS_CHANGED", "BANK_ACCOUNT", accountId,
                 Map.of("status", status.name(), "reason", reason.strip()));
         return account;

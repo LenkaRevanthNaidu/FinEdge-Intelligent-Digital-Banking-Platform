@@ -14,6 +14,9 @@ public interface AccountPostings {
     /** The bank's cash drawer, the other side of every cash deposit. Created by migration V6. */
     UUID CASH_ACCOUNT_ID = new UUID(0, 1);
 
+    /** Where loans are paid from and repaid to. Created by migration V8. */
+    UUID LOAN_ACCOUNT_ID = new UUID(0, 2);
+
     /** Makes other transactions wait until this one ends. Always lock every account in one call. */
     void lock(Collection<UUID> accountIds);
 

@@ -36,6 +36,12 @@ public interface LedgerEntryRepository extends Repository<LedgerEntry, Long> {
     BigDecimal sumTransfersOut(UUID accountId, Instant since);
 
     @Query("""
+            select count(e) from LedgerEntry e
+            where e.accountId = :accountId and e.direction = EntryDirection.DEBIT
+              and e.transaction.type = TransactionType.TRANSFER and e.createdAt > :after and e.createdAt <= :until""")
+    long countTransfersOut(UUID accountId, Instant after, Instant until);
+
+    @Query("""
             select new com.finedge.transaction.domain.LedgerEntryRepository$AccountTotal(e.accountId,
                 sum(case when e.direction = EntryDirection.CREDIT then e.amount else -e.amount end))
             from LedgerEntry e group by e.accountId""")

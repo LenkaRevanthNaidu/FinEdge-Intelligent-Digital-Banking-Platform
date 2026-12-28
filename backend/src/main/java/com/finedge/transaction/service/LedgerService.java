@@ -91,7 +91,10 @@ class LedgerService {
     private TransactionReceipt receipt(BankTransaction transaction, LedgerEntry debit, LedgerEntry credit,
                                        boolean replayed) {
         Map<UUID, String> numbers = accounts.accountNumbers(List.of(debit.getAccountId(), credit.getAccountId()));
-        LedgerEntry callerSide = transaction.getType() == TransactionType.DEPOSIT ? credit : debit;
+        LedgerEntry callerSide = switch (transaction.getType()) {
+            case DEPOSIT, LOAN_DISBURSEMENT -> credit;
+            case TRANSFER, LOAN_REPAYMENT -> debit;
+        };
         return new TransactionReceipt(transaction.getId(), transaction.getType(),
                 numbers.get(debit.getAccountId()), numbers.get(credit.getAccountId()), debit.getAmount(),
                 transaction.getDescription(), callerSide.getBalanceAfter(), transaction.getCreatedAt(), replayed);

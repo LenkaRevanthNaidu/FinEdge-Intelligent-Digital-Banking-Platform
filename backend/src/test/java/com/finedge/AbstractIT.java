@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.TimeZone;
@@ -17,6 +18,8 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import org.awaitility.Awaitility;
+import org.awaitility.core.ThrowingRunnable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -28,10 +31,13 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
+import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.kafka.KafkaContainer;
+import org.testcontainers.lifecycle.Startables;
 import org.testcontainers.utility.DockerImageName;
 
-/** Starts the whole application against a real, disposable PostgreSQL shared by all *IT classes. */
+/** Starts the whole application against real, disposable PostgreSQL, Kafka and Redis servers shared by all *IT classes. */
 @SpringBootTest
 @AutoConfigureMockMvc
 public abstract class AbstractIT {
@@ -43,10 +49,14 @@ public abstract class AbstractIT {
     private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>(
             DockerImageName.parse("pgvector/pgvector:pg16").asCompatibleSubstituteFor("postgres"));
 
+    private static final KafkaContainer KAFKA = new KafkaContainer("apache/kafka-native:3.9.2");
+    private static final GenericContainer<?> REDIS =
+            new GenericContainer<>("redis:7.4-alpine").withExposedPorts(6379);
+
     static {
         // Tests do not run FinEdgeApplication.main, so they set the time zone themselves.
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
-        POSTGRES.start();
+        Startables.deepStart(POSTGRES, KAFKA, REDIS).join();
     }
 
     @Autowired
@@ -60,6 +70,11 @@ public abstract class AbstractIT {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
+        registry.add("spring.kafka.bootstrap-servers", KAFKA::getBootstrapServers);
+        registry.add("spring.data.redis.host", REDIS::getHost);
+        registry.add("spring.data.redis.port", REDIS::getFirstMappedPort);
+        registry.add("finedge.messaging.relay-interval", () -> "100ms");
+        registry.add("finedge.messaging.consumer-retry-delay-ms", () -> "100");
         registry.add("finedge.security.jwt-secret", () -> "dGVzdC1vbmx5LXNlY3JldC10aGF0LWlzLWxvbmctZW5vdWdoLTEyMw==");
         registry.add("finedge.security.refresh-cookie-secure", () -> "true");
         registry.add("finedge.kyc.storage-dir", () -> "target/test-kyc");
@@ -107,11 +122,15 @@ public abstract class AbstractIT {
     }
 
     protected Employee newEmployee() throws Exception {
+        return newStaff("BANK_EMPLOYEE");
+    }
+
+    protected Employee newStaff(String role) throws Exception {
         String email = newEmail();
         String id = read(mvc.perform(post("/api/v1/admin/users").header("Authorization", admin())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"%s\",\"password\":\"%s\",\"role\":\"BANK_EMPLOYEE\"}"
-                        .formatted(email, PASSWORD)))
+                .content("{\"email\":\"%s\",\"password\":\"%s\",\"role\":\"%s\"}"
+                        .formatted(email, PASSWORD, role)))
                 .andExpect(status().isCreated()).andReturn(), "$.id");
         return new Employee(id, bearer(accessToken(email)));
     }
@@ -159,6 +178,11 @@ public abstract class AbstractIT {
             }
             return statuses;
         }
+    }
+
+    /** For results that arrive through Kafka: tries again until the check passes or 20 seconds are over. */
+    protected static void eventually(ThrowingRunnable check) {
+        Awaitility.await().atMost(Duration.ofSeconds(20)).untilAsserted(check);
     }
 
     protected static String read(MvcResult result, String path) throws Exception {

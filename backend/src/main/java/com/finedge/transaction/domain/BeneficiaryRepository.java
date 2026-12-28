@@ -11,5 +11,5 @@ public interface BeneficiaryRepository extends JpaRepository<Beneficiary, UUID> 
 
     Optional<Beneficiary> findByIdAndCustomerId(UUID id, UUID customerId);
 
-    boolean existsByCustomerIdAndAccountId(UUID customerId, UUID accountId);
+    Optional<Beneficiary> findByCustomerIdAndAccountId(UUID customerId, UUID accountId);
 }

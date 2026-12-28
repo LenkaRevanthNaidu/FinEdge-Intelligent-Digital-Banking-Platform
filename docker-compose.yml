@@ -1,4 +1,6 @@
-# Only PostgreSQL so far. Kafka and Redis join on Day 3, the apps on Day 5.
+# PostgreSQL, Kafka and Redis, with small memory limits. The apps join on Day 5.
+# Short of memory? `docker compose up -d --wait postgres` is enough to run the bank. Without Kafka,
+# events wait in the database. Without Redis, every summary comes from the database.
 name: finedge
 services:
   postgres:
@@ -16,5 +18,48 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+  kafka:
+    # The native build starts in about a second and needs far less memory than the Java one.
+    # Apache offers it for development and testing. A production bank would use apache/kafka.
+    image: apache/kafka-native:3.9.2
+    user: root                   # the image's own user may not write to a new volume
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller        # one server does both jobs, no ZooKeeper
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      # The address Kafka tells clients to use, so it must be the port on this computer.
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:${KAFKA_PORT:-9092}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_OFFSETS_TOPIC_NUM_PARTITIONS: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_LOG_RETENTION_HOURS: 168
+    ports:
+      - "127.0.0.1:${KAFKA_PORT:-9092}:9092"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    mem_limit: 384m
+    healthcheck:
+      # The image has no Kafka tools, so check that the port (9092 is 2384 in hex) is open.
+      test: ["CMD-SHELL", "grep -q ':2384 .* 0A ' /proc/net/tcp /proc/net/tcp6"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis:7.4-alpine
+    # A pure cache: nothing is saved to disk, and the least used entries go first when it is full.
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "32mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 volumes:
   postgres-data:
+  kafka-data:

@@ -19,11 +19,11 @@
 - [x] Transaction history, reconciliation check, Postman collection
 
 ## Day 3 – Loans and events
-- [ ] Loan application, eligibility, EMI, approval, repayment schedule
-- [ ] Kafka with an outbox table, retries and dead-letter topics
-- [ ] Fraud rules, risk score, alerts and investigation
-- [ ] Notifications from events
-- [ ] Redis summaries with TTL and invalidation
+- [x] Loan application, eligibility, EMI, approval, repayment schedule
+- [x] Kafka with an outbox table, retries and dead-letter topics
+- [x] Fraud rules, risk score, alerts and investigation
+- [x] Notifications from events
+- [x] Redis summaries with TTL and invalidation
 
 ## Day 4 – React and AI
 - [ ] Login, layout and customer pages
@@ -40,12 +40,18 @@
 ## Cut first if time runs out
 Charts, role-editing screens, live customer data in the chatbot, SNS/SQS code. **Never cut:** ledger correctness, permission checks, transfer tests.
 
-## Known gaps after Day 2
-- Loan, fraud, chat and audit-reading permissions are stored, but their endpoints do not exist yet.
+## Known gaps after Day 3
+- Chat and audit-reading permissions are stored, but their endpoints do not exist yet.
 - An access token keeps working for up to 10 minutes after logout or after an account is disabled.
 - Registration says when an email is taken. A production bank would confirm by email instead.
 - There is no per-IP rate limit, password reset or email verification.
 - KYC identity numbers and files are stored unencrypted, and files are not scanned for viruses. Use invented data only.
-- Fraud analysts cannot freeze accounts yet. That comes with fraud alerts on Day 3.
-- Transfers have no reversal, and accounts cannot be closed.
-- Every cash deposit locks the one cash account, so deposits run one at a time. That is fine here, but a busy bank would use many.
+- Transfers have no reversal, and accounts cannot be closed. Confirming fraud freezes the account but does not return the money.
+- Every cash deposit locks the one cash account, and every loan payment the one loan account, so they run one at a time.
+- Loan income is declared by the customer and not checked. There is no automatic collection, late fee or early repayment.
+- The loan account mixes principal and interest. Real books would post interest to an income account.
+- Fraud is found after the transfer, not blocked before it. Quick transfers after the fifth each raise their own alert.
+- A bank employee can unfreeze an account that a fraud analyst froze.
+- Dead-letter messages are logged and kept in Kafka, but there is no screen to send them again.
+- Old outbox and processed-event rows are never deleted.
+- Kafka and Redis have no password. Compose opens their ports to this computer only.

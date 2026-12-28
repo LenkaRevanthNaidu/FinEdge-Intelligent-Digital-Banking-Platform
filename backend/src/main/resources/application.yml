@@ -14,6 +14,39 @@ spring:
       ddl-auto: validate         # Flyway owns the schema, Hibernate only checks it
     properties:
       hibernate.jdbc.time_zone: UTC
+  kafka:
+    # Kafka may be down: requests still work and events wait in the outbox table.
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:${KAFKA_PORT:9092}}
+    properties:
+      reconnect.backoff.max.ms: 10000   # when Kafka is down, ask less and less often
+    admin:
+      operation-timeout: 5s
+      properties:
+        default.api.timeout.ms: 5000
+        request.timeout.ms: 5000
+    producer:
+      acks: all                  # wait until Kafka has stored the message
+      properties:
+        max.block.ms: 5000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
+    consumer:
+      auto-offset-reset: earliest   # a new consumer group starts with the oldest message
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      connect-timeout: 500ms     # a slow cache must not make the bank slow
+      timeout: 500ms
+      repositories:
+        enabled: false           # Redis is only a cache here
+  cache:
+    type: redis
+  task:
+    scheduling:
+      pool:
+        size: 2                  # the outbox relay and the Kafka retry timers
   servlet:
     multipart:
       max-file-size: 5MB
@@ -22,7 +55,14 @@ server:
   error:
     include-message: never
     include-stacktrace: never
+logging:
+  level:
+    # Otherwise every consumer reports a stopped Kafka again and again. OutboxRelay says it once.
+    org.apache.kafka.clients: error
 management:
+  health:
+    redis:
+      enabled: false             # only a cache: the bank is healthy without it
   endpoints:
     web:
       exposure:
@@ -54,3 +94,24 @@ finedge:
     daily-transfer-limit: "200000.00"  # per account, all transfers together
     deposit-limit: "1000000.00"
     bank-zone: Asia/Kolkata            # when "today" starts for the daily limit and statements
+  messaging:
+    relay-interval: 500ms        # how often waiting events are sent to Kafka
+    consumer-attempts: 4         # the first try and three retries, then the dead-letter topic
+    consumer-retry-delay-ms: 2000
+  cache:
+    account-summary-ttl: 60s
+  loans:
+    bank-zone: ${finedge.transactions.bank-zone}
+    minimum-amount: "10000.00"
+    max-emi-share-of-income: "0.50"    # all monthly instalments together
+    products:
+      PERSONAL: { annual-rate: "12.00", max-amount: "1000000.00", max-months: 60 }
+      EDUCATION: { annual-rate: "9.00", max-amount: "2000000.00", max-months: 120 }
+      HOME: { annual-rate: "8.50", max-amount: "10000000.00", max-months: 240 }
+  fraud:
+    alert-score: 50              # points from the rules below, added up
+    high-severity-score: 80
+    high-value: { amount: "50000.00", points: 50 }
+    velocity: { transfers: 5, window: 10m, points: 50 }
+    new-beneficiary: { added-within: 24h, minimum-amount: "10000.00", points: 30 }
+    emptied-account: { remaining-share: "0.10", minimum-amount: "10000.00", points: 30 }

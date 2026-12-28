@@ -2,11 +2,13 @@
 
 A portfolio **simulation** of a digital bank. It never touches real money or real banking systems.
 
-**Status: Day 2 of 5 is done.** Login, roles, KYC review, accounts, beneficiaries, transfers, the double-entry ledger and reconciliation work. Loans, fraud, Kafka, Redis, the React UI and the AI assistant are not built yet. See the [checklist](docs/CHECKLIST.md).
+**Status: Day 3 of 5 is done.** Login, roles, KYC review, accounts, transfers, the double-entry ledger, loans, fraud alerts, Kafka notifications and the Redis cache work. The React UI and the AI assistant are not built yet. See the [checklist](docs/CHECKLIST.md).
 
+- [Code map: which class does what](docs/CODE-MAP.md)
 - [Architecture, versions, database, risks and AWS costs](docs/ARCHITECTURE.md)
 - [Day 1 lesson and interview questions](docs/DAY-1-LESSON.md)
 - [Day 2 lesson and interview questions](docs/DAY-2-LESSON.md)
+- [Day 3 lesson and interview questions](docs/DAY-3-LESSON.md)
 
 ## What you need
 
@@ -25,10 +27,12 @@ From the project folder:
 
 ```bash
 node scripts/init-env.mjs      # once: creates .env with random secrets
-docker compose up -d --wait    # starts PostgreSQL
+docker compose up -d --wait    # starts PostgreSQL, Kafka and Redis
 cd backend
 ./mvnw spring-boot:run         # Windows: .\mvnw.cmd spring-boot:run
 ```
+
+**Short of memory?** `docker compose up -d --wait postgres` is enough. Without Kafka, events wait in the database, so fraud alerts and notifications arrive once Kafka runs. Without Redis, summaries come from the database.
 
 Open <http://localhost:8080/swagger-ui.html>.
 
@@ -41,8 +45,8 @@ Open <http://localhost:8080/swagger-ui.html>.
 
 ```bash
 cd backend
-./mvnw test      # 10 fast tests, no Docker needed
-./mvnw verify    # also 54 integration tests against a real PostgreSQL, needs Docker
+./mvnw test      # 22 fast tests, no Docker needed
+./mvnw verify    # also 72 integration tests against a real PostgreSQL, Kafka and Redis, needs Docker
 ```
 
 ## Try the whole bank in Postman
@@ -52,7 +56,7 @@ Start the app, then in Postman:
 1. Import `docs/postman/FinEdge.postman_collection.json`.
 2. In the collection's **Variables**, set `adminPassword` to `BOOTSTRAP_ADMIN_PASSWORD` from your `.env` file.
 3. In both *submits KYC* requests, choose `docs/postman/sample-document.pdf` for the two files. Postman does not carry files over with a collection.
-4. Run the collection from top to bottom. It creates two customers and an employee, moves money and checks that the books balance.
+4. Run the collection from top to bottom. It creates two customers and an employee, moves money, takes a loan, investigates a fraud alert and checks that the books balance.
 
 Or run it without Postman, from the project folder:
 
@@ -66,6 +70,7 @@ npx newman run docs/postman/FinEdge.postman_collection.json --working-dir docs/p
 |---|---|
 | `Could not resolve placeholder 'DB_PASSWORD'` | `.env` is missing, or you did not start from `backend`. Run `node scripts/init-env.mjs`. |
 | Port 5432 is already in use | Another PostgreSQL is running. Set `DB_PORT=5433` in `.env`. |
+| Port 9092 or 6379 is already in use | Set `KAFKA_PORT` or `REDIS_PORT` in `.env`, then run `docker compose up -d` again. |
 | `password authentication failed` | The database volume was created with an older `.env`. `docker compose down -v` deletes the local data and starts fresh. |
 | `Could not find a valid Docker environment` | Start Docker Desktop before `verify`. |
 
@@ -81,12 +86,19 @@ npx newman run docs/postman/FinEdge.postman_collection.json --working-dir docs/p
 | `GET /kyc/submissions`, `GET /kyc/submissions/{id}`, `POST .../approve`, `POST .../reject` | Assigned employee |
 | `GET /kyc/submissions/{id}/documents/{documentId}` | Owner or assigned employee |
 | `POST /accounts`, `GET /accounts` | Customer |
+| `GET /accounts/summary` (cached) | Customer |
 | `GET /accounts/{id}`, `GET /accounts/{id}/transactions` | Owner or assigned employee |
 | `GET /customers/{id}/accounts`, `PUT /accounts/{id}/status` | Assigned employee |
 | `GET`, `POST /beneficiaries`, `DELETE /beneficiaries/{id}` | Customer |
 | `POST /transfers` (needs an `Idempotency-Key` header) | Customer, from own accounts |
 | `POST /deposits` (needs an `Idempotency-Key` header) | Assigned employee |
+| `GET /loans/products`, `POST /loans/quote` (EMI calculator) | Customer, loan officer |
+| `POST /loans`, `GET /loans`, `POST /loans/{id}/repayments/{number}/pay` | Customer |
+| `GET /loans/{id}` | Owner or loan officer |
+| `GET /loans/review?status=`, `POST /loans/{id}/approve`, `.../reject` | Loan officer |
+| `GET /fraud/alerts?status=`, `GET /fraud/alerts/{id}`, `POST .../investigate`, `.../freeze-account`, `.../close` | Fraud analyst |
+| `GET /notifications`, `GET /notifications/unread-count`, `POST /notifications/{id}/read` | Any logged-in user, own only |
 | `GET /reports/reconciliation` | Admin |
 | `GET /admin/users`, `POST /admin/users`, `PUT /admin/users/{id}/status` | Admin |
 
-Limits are in `application.yml`: 100,000 per transfer, 200,000 per account per day (India time) and 1,000,000 per deposit.
+Loan products, fraud points and limits are in `application.yml`: 100,000 per transfer, 200,000 per account per day (India time) and 1,000,000 per deposit.

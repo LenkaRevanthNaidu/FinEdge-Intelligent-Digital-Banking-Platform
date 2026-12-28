@@ -23,10 +23,12 @@ class AccountLedgerAdapter implements AccountDirectory, AccountPostings {
 
     private final BankAccountRepository accounts;
     private final CustomerDirectory customers;
+    private final AccountChanges changes;
 
-    AccountLedgerAdapter(BankAccountRepository accounts, CustomerDirectory customers) {
+    AccountLedgerAdapter(BankAccountRepository accounts, CustomerDirectory customers, AccountChanges changes) {
         this.accounts = accounts;
         this.customers = customers;
+        this.changes = changes;
     }
 
     @Override
@@ -67,13 +69,17 @@ class AccountLedgerAdapter implements AccountDirectory, AccountPostings {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public BigDecimal debit(UUID accountId, BigDecimal amount) {
-        return locked(accountId).debit(amount);
+        BankAccount account = locked(accountId);
+        changes.announce(account);
+        return account.debit(amount);
     }
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public BigDecimal credit(UUID accountId, BigDecimal amount) {
-        return locked(accountId).credit(amount);
+        BankAccount account = locked(accountId);
+        changes.announce(account);
+        return account.credit(amount);
     }
 
     @Override
