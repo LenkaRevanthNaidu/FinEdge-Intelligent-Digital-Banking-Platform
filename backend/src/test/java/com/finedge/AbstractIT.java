@@ -116,7 +116,7 @@ public abstract class AbstractIT {
         return new Employee(id, bearer(accessToken(email)));
     }
 
-    protected record Employee(String id, String authorization) {
+    public record Employee(String id, String authorization) {
     }
 
     protected String customerId(String authorization) throws Exception {

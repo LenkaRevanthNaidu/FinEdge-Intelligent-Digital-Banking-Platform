@@ -1,0 +1,145 @@
+package com.finedge.transaction.service;
+
+import com.finedge.account.api.AccountDirectory;
+import com.finedge.account.api.AccountDirectory.AccountRef;
+import com.finedge.account.api.AccountPostings;
+import com.finedge.common.audit.AuditService;
+import com.finedge.common.error.ApiException;
+import com.finedge.customer.api.CustomerDirectory;
+import com.finedge.customer.api.CustomerDirectory.CustomerSummary;
+import com.finedge.transaction.domain.BeneficiaryRepository;
+import com.finedge.transaction.domain.LedgerEntryRepository;
+import com.finedge.transaction.domain.TransactionType;
+import com.finedge.transaction.service.LedgerService.Movement;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Decides whether money may move. LedgerService then writes it down. */
+@Service
+public class MoneyMovementService {
+
+    public record TransferCommand(UUID fromAccountId, String toAccountNumber, BigDecimal amount,
+                                  String description) {
+    }
+
+    public record DepositCommand(String toAccountNumber, BigDecimal amount, String description) {
+    }
+
+    private final LedgerService ledger;
+    private final LedgerEntryRepository entries;
+    private final AccountDirectory accounts;
+    private final AccountPostings postings;
+    private final CustomerDirectory customers;
+    private final BeneficiaryRepository beneficiaries;
+    private final AuditService audit;
+    private final TransactionProperties properties;
+    private final Clock clock;
+
+    MoneyMovementService(LedgerService ledger, LedgerEntryRepository entries, AccountDirectory accounts,
+                         AccountPostings postings, CustomerDirectory customers, BeneficiaryRepository beneficiaries,
+                         AuditService audit, TransactionProperties properties, Clock clock) {
+        this.ledger = ledger;
+        this.entries = entries;
+        this.accounts = accounts;
+        this.postings = postings;
+        this.customers = customers;
+        this.beneficiaries = beneficiaries;
+        this.audit = audit;
+        this.properties = properties;
+        this.clock = clock;
+    }
+
+    /** One transaction: balances, ledger entries and the audit record are all saved, or none are. */
+    @Transactional
+    public TransactionReceipt transfer(UUID userId, String idempotencyKey, TransferCommand command) {
+        CustomerSummary sender = customers.findByUserId(userId).orElseThrow(MoneyMovementService::accountNotFound);
+        AccountRef from = accounts.findOwnedBy(command.fromAccountId(), sender.id())
+                .orElseThrow(MoneyMovementService::accountNotFound);
+        AccountRef to = accounts.findByNumber(command.toAccountNumber())
+                .orElseThrow(MoneyMovementService::beneficiaryRequired);
+        if (from.id().equals(to.id())) {
+            throw rule("SAME_ACCOUNT", "Choose two different accounts.");
+        }
+        Movement movement = new Movement(TransactionType.TRANSFER, userId, idempotencyKey, from.id(), to.id(),
+                command.amount(), command.description());
+
+        postings.lock(List.of(from.id(), to.id()));
+        // After the lock, because a parallel copy of this request has now either finished or not started.
+        // Before the rules, because a repeat must get its first answer even if a limit is used up since.
+        Optional<TransactionReceipt> earlier = ledger.findEarlier(movement);
+        if (earlier.isPresent()) {
+            return earlier.get();
+        }
+        boolean ownAccount = to.customerId().equals(sender.id());
+        if (!ownAccount && !beneficiaries.existsByCustomerIdAndAccountId(sender.id(), to.id())) {
+            throw beneficiaryRequired();
+        }
+        checkLimits(from.id(), command.amount());
+
+        TransactionReceipt receipt = ledger.post(movement);
+        audit.record(userId, "TRANSFER_COMPLETED", "TRANSACTION", receipt.transactionId(), Map.of());
+        return receipt;
+    }
+
+    /** Simulated cash handed to a bank employee. It is how money first enters FinEdge. */
+    @Transactional
+    public TransactionReceipt deposit(UUID employeeId, String idempotencyKey, DepositCommand command) {
+        AccountRef to = accounts.findByNumber(command.toAccountNumber())
+                .filter(account -> customers.findById(account.customerId())
+                        .filter(owner -> owner.isAssignedTo(employeeId)).isPresent())
+                .orElseThrow(MoneyMovementService::accountNotFound);
+        Movement movement = new Movement(TransactionType.DEPOSIT, employeeId, idempotencyKey,
+                AccountPostings.CASH_ACCOUNT_ID, to.id(), command.amount(), command.description());
+
+        postings.lock(List.of(AccountPostings.CASH_ACCOUNT_ID, to.id()));
+        Optional<TransactionReceipt> earlier = ledger.findEarlier(movement);
+        if (earlier.isPresent()) {
+            return earlier.get();
+        }
+        if (command.amount().compareTo(properties.depositLimit()) > 0) {
+            throw rule("DEPOSIT_LIMIT_EXCEEDED",
+                    "One deposit can be at most " + properties.depositLimit().toPlainString() + ".");
+        }
+        TransactionReceipt receipt = ledger.post(movement);
+        audit.record(employeeId, "DEPOSIT_COMPLETED", "TRANSACTION", receipt.transactionId(), Map.of());
+        return receipt;
+    }
+
+    /** Runs while the sender's row is locked, so parallel transfers cannot both use the last of the limit. */
+    private void checkLimits(UUID fromAccountId, BigDecimal amount) {
+        if (amount.compareTo(properties.transferLimit()) > 0) {
+            throw rule("TRANSFER_LIMIT_EXCEEDED",
+                    "One transfer can be at most " + properties.transferLimit().toPlainString() + ".");
+        }
+        Instant startOfToday = LocalDate.now(clock.withZone(properties.bankZone()))
+                .atStartOfDay(properties.bankZone()).toInstant();
+        BigDecimal sentToday = Optional.ofNullable(entries.sumTransfersOut(fromAccountId, startOfToday))
+                .orElse(BigDecimal.ZERO);
+        if (sentToday.add(amount).compareTo(properties.dailyTransferLimit()) > 0) {
+            throw rule("DAILY_LIMIT_EXCEEDED", "An account can send at most "
+                    + properties.dailyTransferLimit().toPlainString() + " a day.");
+        }
+    }
+
+    private static ApiException rule(String code, String message) {
+        return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, code, message);
+    }
+
+    private static ApiException accountNotFound() {
+        return new ApiException(HttpStatus.NOT_FOUND, "ACCOUNT_NOT_FOUND", "Account not found.");
+    }
+
+    /** The same answer for an unknown number, so transfers cannot be used to search for accounts. */
+    private static ApiException beneficiaryRequired() {
+        return rule("BENEFICIARY_REQUIRED", "Add this account as a beneficiary first.");
+    }
+}

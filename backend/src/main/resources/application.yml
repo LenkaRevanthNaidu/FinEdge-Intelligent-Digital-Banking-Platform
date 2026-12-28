@@ -49,3 +49,8 @@ finedge:
   kyc:
     # Relative to the backend folder, like .env above. Git ignores it.
     storage-dir: ${KYC_STORAGE_DIR:../storage/kyc}
+  transactions:
+    transfer-limit: "100000.00"        # one transfer
+    daily-transfer-limit: "200000.00"  # per account, all transfers together
+    deposit-limit: "1000000.00"
+    bank-zone: Asia/Kolkata            # when "today" starts for the daily limit and statements

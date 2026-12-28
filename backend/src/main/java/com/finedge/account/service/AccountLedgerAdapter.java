@@ -1,0 +1,90 @@
+package com.finedge.account.service;
+
+import com.finedge.account.api.AccountDirectory;
+import com.finedge.account.api.AccountPostings;
+import com.finedge.account.domain.BankAccount;
+import com.finedge.account.domain.BankAccountRepository;
+import com.finedge.account.domain.BankAccountRepository.AccountBalance;
+import com.finedge.customer.api.CustomerDirectory;
+import java.math.BigDecimal;
+import java.util.Collection;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/** What this module offers to others. The transaction module never sees the BankAccount entity. */
+@Service
+class AccountLedgerAdapter implements AccountDirectory, AccountPostings {
+
+    private final BankAccountRepository accounts;
+    private final CustomerDirectory customers;
+
+    AccountLedgerAdapter(BankAccountRepository accounts, CustomerDirectory customers) {
+        this.accounts = accounts;
+        this.customers = customers;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<AccountRef> findOwnedBy(UUID accountId, UUID customerId) {
+        return accounts.findRef(accountId).filter(account -> account.customerId().equals(customerId));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<AccountRef> findByNumber(String accountNumber) {
+        return accounts.findRefByNumber(accountNumber);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<AccountRef> findVisibleTo(UUID accountId, UUID userId) {
+        return accounts.findRef(accountId).filter(account -> customers.findById(account.customerId())
+                .filter(owner -> owner.isOwnedBy(userId) || owner.isAssignedTo(userId)).isPresent());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, String> accountNumbers(Collection<UUID> accountIds) {
+        return accounts.findRefs(accountIds).stream()
+                .collect(Collectors.toMap(AccountRef::id, AccountRef::accountNumber));
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lock(Collection<UUID> accountIds) {
+        Set<UUID> ids = Set.copyOf(accountIds);
+        if (accounts.lockAll(ids).size() != ids.size()) {
+            throw new IllegalStateException("An account to lock does not exist");
+        }
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public BigDecimal debit(UUID accountId, BigDecimal amount) {
+        return locked(accountId).debit(amount);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public BigDecimal credit(UUID accountId, BigDecimal amount) {
+        return locked(accountId).credit(amount);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, BigDecimal> storedBalances() {
+        return accounts.findBalances().stream()
+                .collect(Collectors.toMap(AccountBalance::id, AccountBalance::balance));
+    }
+
+    /** Already loaded by lock(), so Hibernate returns the same object without another query. */
+    private BankAccount locked(UUID accountId) {
+        return accounts.findById(accountId).orElseThrow();
+    }
+}

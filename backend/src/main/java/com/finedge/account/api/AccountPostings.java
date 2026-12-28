@@ -1,0 +1,28 @@
+package com.finedge.account.api;
+
+import java.math.BigDecimal;
+import java.util.Collection;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * The only way to change a balance. Both changing methods must run inside the caller's transaction,
+ * so the balances and the ledger entries are saved together or not at all.
+ */
+public interface AccountPostings {
+
+    /** The bank's cash drawer, the other side of every cash deposit. Created by migration V6. */
+    UUID CASH_ACCOUNT_ID = new UUID(0, 1);
+
+    /** Makes other transactions wait until this one ends. Always lock every account in one call. */
+    void lock(Collection<UUID> accountIds);
+
+    /** Takes money out of a locked account and returns the new balance. */
+    BigDecimal debit(UUID accountId, BigDecimal amount);
+
+    /** Puts money into a locked account and returns the new balance. */
+    BigDecimal credit(UUID accountId, BigDecimal amount);
+
+    /** Every stored balance, for reconciliation. */
+    Map<UUID, BigDecimal> storedBalances();
+}
