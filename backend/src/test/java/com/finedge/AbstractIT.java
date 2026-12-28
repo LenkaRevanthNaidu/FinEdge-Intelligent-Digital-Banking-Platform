@@ -177,13 +177,13 @@ public abstract class AbstractIT {
     }
 
     /** Runs all calls at the same time and returns their HTTP statuses. */
-    protected static List<Integer> inParallel(List<Callable<Integer>> requests) throws Exception {
+    protected static <T> List<T> inParallel(List<Callable<T>> requests) throws Exception {
         try (ExecutorService pool = Executors.newFixedThreadPool(requests.size())) {
-            List<Integer> statuses = new ArrayList<>();
-            for (Future<Integer> future : pool.invokeAll(requests)) {
-                statuses.add(future.get());
+            List<T> answers = new ArrayList<>();
+            for (Future<T> future : pool.invokeAll(requests)) {
+                answers.add(future.get());
             }
-            return statuses;
+            return answers;
         }
     }
 

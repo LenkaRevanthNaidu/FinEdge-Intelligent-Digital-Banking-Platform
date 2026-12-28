@@ -43,11 +43,39 @@ public abstract class BankingIT extends AbstractIT {
                 {"toAccountNumber":"%s","amount":"%s"}""".formatted(to.accountNumber(), amount));
     }
 
+    /** Like a customer who types the one-time code whenever the bank asks for it. */
     protected ResultActions transfer(Holder from, String toAccountNumber, String key, String amount)
             throws Exception {
-        return money("/api/v1/transfers", from.authorization(), key, """
-                {"fromAccountId":"%s","toAccountNumber":"%s","amount":"%s","description":"Rent"}"""
-                .formatted(from.accountId(), toAccountNumber, amount));
+        ResultActions first = transfer(from, toAccountNumber, key, amount, null);
+        if (!first.andReturn().getResponse().getContentAsString().contains("OTP_REQUIRED")) {
+            return first;
+        }
+        ResultActions sent = sendCode(from, toAccountNumber, key, amount);
+        return sent.andReturn().getResponse().getStatus() == 201
+                ? transfer(from, toAccountNumber, key, amount, codeIn(sent)) : sent;
+    }
+
+    /** One request, with this one-time code or with none. */
+    protected ResultActions transfer(Holder from, String toAccountNumber, String key, String amount, String otp)
+            throws Exception {
+        return money("/api/v1/transfers", from.authorization(), key,
+                transferJson(from, toAccountNumber, amount, otp));
+    }
+
+    protected ResultActions sendCode(Holder from, String toAccountNumber, String key, String amount)
+            throws Exception {
+        return money("/api/v1/transfers/otp", from.authorization(), key,
+                transferJson(from, toAccountNumber, amount, null));
+    }
+
+    protected static String codeIn(ResultActions sent) throws Exception {
+        return BankingIT.<String>read(sent.andReturn(), "$.simulatedSms").substring(0, 6);
+    }
+
+    private static String transferJson(Holder from, String toAccountNumber, String amount, String otp) {
+        return """
+                {"fromAccountId":"%s","toAccountNumber":"%s","amount":"%s","description":"Rent","otp":%s}"""
+                .formatted(from.accountId(), toAccountNumber, amount, otp == null ? null : '"' + otp + '"');
     }
 
     protected ResultActions money(String path, String authorization, String key, String json) throws Exception {
@@ -55,7 +83,15 @@ public abstract class BankingIT extends AbstractIT {
                 .contentType(MediaType.APPLICATION_JSON).content(json));
     }
 
+    /** Saved long ago, so that only the amount can make a transfer risky. */
     protected ResultActions addBeneficiary(Holder owner, String accountNumber) throws Exception {
+        ResultActions added = addNewBeneficiary(owner, accountNumber);
+        jdbc.sql("update beneficiaries set created_at = created_at - interval '2 days' where customer_id = ?::uuid")
+                .param(owner.customerId()).update();
+        return added;
+    }
+
+    protected ResultActions addNewBeneficiary(Holder owner, String accountNumber) throws Exception {
         return postJson("/api/v1/beneficiaries", owner.authorization(), """
                 {"accountNumber":"%s","nickname":"Friend"}""".formatted(accountNumber));
     }

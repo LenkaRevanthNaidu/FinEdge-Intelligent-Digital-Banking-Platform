@@ -8,6 +8,7 @@ import { useAction } from '../../lib/useAction.js'
 import { useApi } from '../../lib/useApi.js'
 import { useForm } from '../../lib/useForm.js'
 import { AccountOptions } from './AccountOptions.jsx'
+import { OtpStep } from './OtpStep.jsx'
 
 export function TransferPage() {
   const accounts = useApi('/accounts')
@@ -47,11 +48,27 @@ function TransferForm({ accounts, beneficiaries, onDone }) {
   const [amountError, setAmountError] = useState(null)
   const [review, setReview] = useState(null)
   const [keys] = useState(createKeyKeeper)
-  const send = useAction(async () => {
-    const receipt = await post('/transfers', review, { headers: { 'Idempotency-Key': keys.keyFor(review) } })
+  const [sentCode, setSentCode] = useState(null)
+  // The code is not a detail of the transfer, so asking for one or typing it does not change the key.
+  const request = (path, body) => post(path, body, { headers: { 'Idempotency-Key': keys.keyFor(review) } })
+  const send = useAction(async (otp) => {
+    let receipt
+    try {
+      receipt = await request('/transfers', otp ? { ...review, otp } : review)
+    } catch (error) {
+      if (error.code !== 'OTP_REQUIRED') throw error
+      setSentCode({ reason: error.message, ...await request('/transfers/otp', review) })
+      return
+    }
     keys.forget()
     onDone(receipt)
   })
+  const resend = useAction(async () => {
+    const next = await request('/transfers/otp', review)
+    send.clear()
+    setSentCode({ ...sentCode, ...next })
+  })
+  const busy = send.busy || resend.busy
 
   const from = active.find((account) => account.id === values.from)
   const own = active.filter((account) => account.id !== values.from)
@@ -75,6 +92,8 @@ function TransferForm({ accounts, beneficiaries, onDone }) {
     }
     setAmountError(null)
     send.clear()
+    resend.clear()
+    setSentCode(null)
     setReview({ fromAccountId: from.id, toAccountNumber: target.number, amount, description: values.description.trim() })
   }
 
@@ -103,7 +122,7 @@ function TransferForm({ accounts, beneficiaries, onDone }) {
         <div><Button type="submit">Review transfer</Button></div>
       </form>
       {review && (
-        <Dialog title="Send this money?" onClose={() => !send.busy && setReview(null)}>
+        <Dialog title={sentCode ? 'Enter the one-time code' : 'Send this money?'} onClose={() => !busy && setReview(null)}>
           <div className="stack">
             <Details items={[
               ['Amount', <strong key="amount">{money(review.amount)}</strong>],
@@ -111,14 +130,22 @@ function TransferForm({ accounts, beneficiaries, onDone }) {
               ['From', `${label(from?.type)}, ${accountNumber(from?.accountNumber)}`],
               ...(review.description ? [['Description', review.description]] : []),
             ]} />
-            {send.error && <ErrorNote>{send.error.message}</ErrorNote>}
+            {(resend.error ?? send.error) && <ErrorNote>{(resend.error ?? send.error).message}</ErrorNote>}
             {(send.error?.status === 0 || send.error?.status >= 500) && (
               <p className="muted">Not sure whether it went through? Press Send again. The same transfer is never made twice.</p>
             )}
-            <div className="actions">
-              <Button busy={send.busy} onClick={send.run}>Send money</Button>
-              <Button variant="secondary" disabled={send.busy} onClick={() => setReview(null)}>Back</Button>
-            </div>
+            {sentCode ? (
+              <OtpStep key={sentCode.expiresAt} sent={sentCode} sending={send.busy} resending={resend.busy}
+                onConfirm={(otp) => {
+                  resend.clear()
+                  send.run(otp)
+                }} onResend={() => resend.run()} onBack={() => setReview(null)} />
+            ) : (
+              <div className="actions">
+                <Button busy={send.busy} onClick={() => send.run()}>Send money</Button>
+                <Button variant="secondary" disabled={send.busy} onClick={() => setReview(null)}>Back</Button>
+              </div>
+            )}
           </div>
         </Dialog>
       )}

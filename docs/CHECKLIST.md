@@ -45,6 +45,10 @@
 - [x] Return a confirmed fraud (analyst) or a wrong transfer (assigned employee) with opposite ledger entries, also in parts
 - [x] Buttons on the fraud alert and in the customer's transactions, notifications for both customers
 
+## Extra – One-time codes
+- [x] Simulated OTP before a large transfer or one to a new beneficiary: tied to one transfer, 5 minutes, 3 tries, 5 codes per 15 minutes
+- [x] Code step on the transfer page, with the "SMS" on the screen
+
 ## Day 5 – Delivery
 - [ ] Dockerfiles, full Compose stack
 - [ ] GitHub Actions, SonarQube
@@ -79,7 +83,10 @@ Charts, role-editing screens, live customer data in the chatbot, SNS/SQS code. *
 - The daily job collects a whole instalment or nothing. It takes no part payments, and loans are not marked as bad debt after 90 days.
 - Savings interest has no tax deduction (TDS). If the job catches up after a month end, the days it missed do not yet earn interest on the interest paid for that month.
 - Days closed ahead of time cannot be taken back. Set `DAY_END_SIMULATION=false` to switch this off.
-- Fraud is found after the transfer, not blocked before it. Quick transfers after the fifth each raise their own alert.
+- The one-time code is shown on the same screen as the transfer, so it proves nothing about who is there. A real bank sends it to a phone.
+- Several transfers below 25,000 to a known beneficiary need no code. Only the daily limit and the fraud rules watch their total.
+- Old one-time code rows are never deleted.
+- Fraud rules look at a transfer after it is made. Only the one-time code comes before it. Quick transfers after the fifth each raise their own alert.
 - A bank employee can unfreeze an account that a fraud analyst froze.
 - Dead-letter messages are logged and kept in Kafka, but there is no screen to send them again.
 - Old outbox and processed-event rows are never deleted.

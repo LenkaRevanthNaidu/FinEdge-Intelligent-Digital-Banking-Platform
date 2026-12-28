@@ -40,6 +40,7 @@ public class MoneyMovementService {
     }
 
     private final LedgerService ledger;
+    private final TransferOtpService otps;
     private final LedgerEntryRepository entries;
     private final AccountDirectory accounts;
     private final AccountPostings postings;
@@ -50,10 +51,11 @@ public class MoneyMovementService {
     private final TransactionProperties properties;
     private final Clock clock;
 
-    MoneyMovementService(LedgerService ledger, LedgerEntryRepository entries, AccountDirectory accounts,
-                         AccountPostings postings, CustomerDirectory customers, BeneficiaryRepository beneficiaries,
+    MoneyMovementService(LedgerService ledger, TransferOtpService otps, LedgerEntryRepository entries,
+                         AccountDirectory accounts, AccountPostings postings, CustomerDirectory customers, BeneficiaryRepository beneficiaries,
                          AuditService audit, EventOutbox outbox, TransactionProperties properties, Clock clock) {
         this.ledger = ledger;
+        this.otps = otps;
         this.entries = entries;
         this.accounts = accounts;
         this.postings = postings;
@@ -65,9 +67,61 @@ public class MoneyMovementService {
         this.clock = clock;
     }
 
-    /** One transaction: balances, ledger entries, the audit record and the outgoing event are all saved, or none are. */
+    /**
+     * One transaction: balances, ledger entries, the audit record and the outgoing event are all saved, or none are.
+     * A wrong one-time code is the exception: it moves nothing, but the failed attempt must be saved.
+     */
+    @Transactional(noRollbackFor = WrongOtpException.class)
+    public TransactionReceipt transfer(UUID userId, String idempotencyKey, TransferCommand command, String otp) {
+        Transfer transfer = lock(userId, idempotencyKey, command);
+        Movement movement = transfer.movement();
+        // After the lock, because a parallel copy of this request has now either finished or not started.
+        // Before the rules, because a repeat must get its first answer even if a limit is used up since.
+        Optional<TransactionReceipt> earlier = ledger.findEarlier(movement);
+        if (earlier.isPresent()) {
+            return earlier.get();
+        }
+        Instant beneficiaryAddedAt = checkRules(transfer);
+        otps.reasonFor(movement.amount(), beneficiaryAddedAt).ifPresent(reason -> {
+            if (otp == null) {
+                throw rule("OTP_REQUIRED", "This transfer needs a one-time code, because " + reason + ".");
+            }
+            otps.use(movement, otp);
+        });
+
+        CustomerSummary sender = transfer.sender();
+        AccountRef from = transfer.from();
+        AccountRef to = transfer.to();
+        TransactionReceipt receipt = ledger.post(movement);
+        audit.record(userId, "TRANSFER_COMPLETED", "TRANSACTION", receipt.transactionId(), Map.of());
+        UUID receiverUserId = customers.findById(to.customerId()).orElseThrow().userId();
+        outbox.add(TransactionEvents.TOPIC, from.id(), new TransferCompleted(receipt.transactionId(), userId,
+                sender.id(), from.id(), from.accountNumber(), receiverUserId, to.accountNumber(), receipt.amount(),
+                receipt.balanceAfter(), transfer.ownAccount(), beneficiaryAddedAt, receipt.createdAt()));
+        return receipt;
+    }
+
+    /** Sends a code for a transfer that would succeed with it. Moves nothing. */
     @Transactional
-    public TransactionReceipt transfer(UUID userId, String idempotencyKey, TransferCommand command) {
+    public SentCode sendCode(UUID userId, String idempotencyKey, TransferCommand command) {
+        Transfer transfer = lock(userId, idempotencyKey, command);
+        Movement movement = transfer.movement();
+        if (ledger.findEarlier(movement).isPresent()
+                || otps.reasonFor(movement.amount(), checkRules(transfer)).isEmpty()) {
+            throw rule("OTP_NOT_NEEDED", "This transfer needs no code.");
+        }
+        return otps.send(movement, transfer.to().accountNumber());
+    }
+
+    private record Transfer(CustomerSummary sender, AccountRef from, AccountRef to, Movement movement) {
+
+        boolean ownAccount() {
+            return to.customerId().equals(sender.id());
+        }
+    }
+
+    /** Finds both accounts, proves that the user owns the first one, and locks them. */
+    private Transfer lock(UUID userId, String idempotencyKey, TransferCommand command) {
         CustomerSummary sender = customers.findByUserId(userId).orElseThrow(MoneyMovementService::accountNotFound);
         AccountRef from = accounts.findOwnedBy(command.fromAccountId(), sender.id())
                 .orElseThrow(MoneyMovementService::accountNotFound);
@@ -76,29 +130,23 @@ public class MoneyMovementService {
         if (from.id().equals(to.id())) {
             throw rule("SAME_ACCOUNT", "Choose two different accounts.");
         }
-        Movement movement = new Movement(TransactionType.TRANSFER, userId, idempotencyKey, from.id(), to.id(),
-                command.amount(), command.description());
-
         postings.lock(List.of(from.id(), to.id()));
-        // After the lock, because a parallel copy of this request has now either finished or not started.
-        // Before the rules, because a repeat must get its first answer even if a limit is used up since.
-        Optional<TransactionReceipt> earlier = ledger.findEarlier(movement);
-        if (earlier.isPresent()) {
-            return earlier.get();
-        }
-        boolean ownAccount = to.customerId().equals(sender.id());
-        Instant beneficiaryAddedAt = ownAccount ? null
-                : beneficiaries.findByCustomerIdAndAccountId(sender.id(), to.id()).map(Beneficiary::getCreatedAt)
-                        .orElseThrow(MoneyMovementService::beneficiaryRequired);
-        checkLimits(from.id(), command.amount());
+        return new Transfer(sender, from, to, new Movement(TransactionType.TRANSFER, userId, idempotencyKey,
+                from.id(), to.id(), command.amount(), command.description()));
+    }
 
-        TransactionReceipt receipt = ledger.post(movement);
-        audit.record(userId, "TRANSFER_COMPLETED", "TRANSACTION", receipt.transactionId(), Map.of());
-        UUID receiverUserId = customers.findById(to.customerId()).orElseThrow().userId();
-        outbox.add(TransactionEvents.TOPIC, from.id(), new TransferCompleted(receipt.transactionId(), userId,
-                sender.id(), from.id(), from.accountNumber(), receiverUserId, to.accountNumber(), receipt.amount(),
-                receipt.balanceAfter(), ownAccount, beneficiaryAddedAt, receipt.createdAt()));
-        return receipt;
+    /** Every rule except the one-time code. Returns when the beneficiary was added, or null for an own account. */
+    private Instant checkRules(Transfer transfer) {
+        UUID fromId = transfer.from().id();
+        UUID toId = transfer.to().id();
+        BigDecimal amount = transfer.movement().amount();
+        Instant beneficiaryAddedAt = transfer.ownAccount() ? null
+                : beneficiaries.findByCustomerIdAndAccountId(transfer.sender().id(), toId)
+                        .map(Beneficiary::getCreatedAt).orElseThrow(MoneyMovementService::beneficiaryRequired);
+        checkLimits(fromId, amount);
+        // Before the code is asked for, so nobody types a code for a transfer that cannot work.
+        postings.requireCanMove(fromId, toId, amount);
+        return beneficiaryAddedAt;
     }
 
     /** Simulated cash handed to a bank employee. It is how money first enters FinEdge. */

@@ -935,7 +935,7 @@
           }
         },
         {
-          "name": "Asha pays Ravi 1,250.50",
+          "name": "Refused: a new beneficiary needs a one-time code",
           "event": [
             {
               "listen": "prerequest",
@@ -946,6 +946,147 @@
                 ]
               }
             },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 422', () => pm.response.to.have.status(422));",
+                  "pm.test('code is OTP_REQUIRED', () => pm.expect(pm.response.json().code === 'OTP_REQUIRED').to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{transferKey}}"
+              }
+            ],
+            "url": "{{baseUrl}}/transfers",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ashaToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fromAccountId\": \"{{ashaAccountId}}\",\n  \"toAccountNumber\": \"{{raviAccountNumber}}\",\n  \"amount\": \"1250.50\",\n  \"description\": \"Rent\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Asha gets a one-time code",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('otp', pm.response.json().simulatedSms.slice(0, 6));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{transferKey}}"
+              }
+            ],
+            "url": "{{baseUrl}}/transfers/otp",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ashaToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fromAccountId\": \"{{ashaAccountId}}\",\n  \"toAccountNumber\": \"{{raviAccountNumber}}\",\n  \"amount\": \"1250.50\",\n  \"description\": \"Rent\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Refused: a wrong code",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('wrongOtp', pm.collectionVariables.get('otp') === '000000' ? '111111' : '000000');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 422', () => pm.response.to.have.status(422));",
+                  "pm.test('code is OTP_WRONG', () => pm.expect(pm.response.json().code === 'OTP_WRONG').to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{transferKey}}"
+              }
+            ],
+            "url": "{{baseUrl}}/transfers",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ashaToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fromAccountId\": \"{{ashaAccountId}}\",\n  \"toAccountNumber\": \"{{raviAccountNumber}}\",\n  \"amount\": \"1250.50\",\n  \"description\": \"Rent\",\n  \"otp\": \"{{wrongOtp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Asha pays Ravi 1,250.50",
+          "event": [
             {
               "listen": "test",
               "script": {
@@ -980,7 +1121,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"fromAccountId\": \"{{ashaAccountId}}\",\n  \"toAccountNumber\": \"{{raviAccountNumber}}\",\n  \"amount\": \"1250.50\",\n  \"description\": \"Rent\"\n}",
+              "raw": "{\n  \"fromAccountId\": \"{{ashaAccountId}}\",\n  \"toAccountNumber\": \"{{raviAccountNumber}}\",\n  \"amount\": \"1250.50\",\n  \"description\": \"Rent\",\n  \"otp\": \"{{otp}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1837,6 +1978,63 @@
           }
         },
         {
+          "name": "Asha gets a code for 60,000",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('transferKey', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('otp', pm.response.json().simulatedSms.slice(0, 6));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{transferKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/transfers/otp",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ashaToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fromAccountId\": \"{{ashaAccountId}}\",\n  \"toAccountNumber\": \"{{raviAccountNumber}}\",\n  \"amount\": \"60000.00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
           "name": "Asha sends 60,000 to a new beneficiary",
           "event": [
             {
@@ -1855,7 +2053,7 @@
             "header": [
               {
                 "key": "Idempotency-Key",
-                "value": "{{$guid}}"
+                "value": "{{transferKey}}"
               },
               {
                 "key": "Content-Type",
@@ -1875,7 +2073,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"fromAccountId\": \"{{ashaAccountId}}\",\n  \"toAccountNumber\": \"{{raviAccountNumber}}\",\n  \"amount\": \"60000.00\"\n}",
+              "raw": "{\n  \"fromAccountId\": \"{{ashaAccountId}}\",\n  \"toAccountNumber\": \"{{raviAccountNumber}}\",\n  \"amount\": \"60000.00\",\n  \"otp\": \"{{otp}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2533,6 +2731,10 @@
     },
     {
       "key": "notificationId",
+      "value": ""
+    },
+    {
+      "key": "otp",
       "value": ""
     }
   ]
