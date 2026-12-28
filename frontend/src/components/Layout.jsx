@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { logout } from '../api/client.js'
 import { useUser } from '../auth/session.js'
@@ -7,6 +7,7 @@ import { useAction } from '../lib/useAction.js'
 import { useApi } from '../lib/useApi.js'
 import { NOTIFICATIONS_READ } from '../lib/events.js'
 import { Icon } from './Icon.jsx'
+import { Footer } from './Footer.jsx'
 import { ErrorNote } from './ui.jsx'
 
 const NOTIFICATION_CHECK_MS = 30_000
@@ -17,42 +18,55 @@ export function Layout({ pages }) {
   const [openOn, setOpenOn] = useState(null) // the phone menu belongs to one page, so navigating closes it
   const menuOpen = openOn === pathname
   const signOut = useAction(logout)
+  const role = user.roles[0]
+  const menu = pages.filter((page) => page.menu)
 
   return (
     <div className="shell">
       <a className="skip-link" href="#content">Skip to content</a>
-      <aside className={menuOpen ? 'sidebar open' : 'sidebar'}>
+      <header className="masthead">
+        <button
+          type="button" className="icon-button menu-button" aria-label="Menu" aria-controls="menu"
+          aria-expanded={menuOpen} onClick={() => setOpenOn(menuOpen ? null : pathname)}
+        >
+          <Icon name="menu" />
+        </button>
         <div className="brand"><img src="/favicon.svg" alt="" />FinEdge</div>
+        <span className="channel">{role === 'CUSTOMER' ? 'Internet banking' : 'Staff banking'}</span>
+        <span className="simulation">Simulation. No real money.</span>
+        <NotificationBell key={pathname} />
+        <div className="who">
+          <span className="avatar" aria-hidden="true">{user.email[0].toUpperCase()}</span>
+          <div className="who-text">
+            <div className="ellipsis" title={user.email}>{user.email}</div>
+            <div className="role">{label(role)}</div>
+          </div>
+        </div>
+        <button type="button" className="log-out" aria-label="Log out" onClick={signOut.run} disabled={signOut.busy}>
+          <Icon name="logout" /><span>Log out</span>
+        </button>
+      </header>
+
+      <aside className={menuOpen ? 'sidebar open' : 'sidebar'}>
         <nav id="menu" aria-label="Main menu">
-          {pages.filter((page) => page.menu).map((page) => (
-            <NavLink key={page.path} to={page.path} end={page.path === '/'} onClick={() => setOpenOn(null)}>
-              <Icon name={page.icon} />{page.menu}
-            </NavLink>
+          {menu.map((page, index) => (
+            <Fragment key={page.path}>
+              {page.group && page.group !== menu[index - 1]?.group && <div className="menu-group">{page.group}</div>}
+              <NavLink to={page.path} end={page.path === '/'} onClick={() => setOpenOn(null)}>
+                <Icon name={page.icon} />{page.menu}
+              </NavLink>
+            </Fragment>
           ))}
         </nav>
-        <div className="sidebar-user">
-          <div className="ellipsis" title={user.email}>{user.email}</div>
-          <div className="role">{label(user.roles[0])}</div>
-          <button type="button" onClick={signOut.run} disabled={signOut.busy}><Icon name="logout" />Log out</button>
-        </div>
       </aside>
       {menuOpen && <button type="button" className="backdrop" aria-label="Close menu" onClick={() => setOpenOn(null)} />}
 
       <div className="main">
-        <div className="topbar">
-          <button
-            type="button" className="icon-button menu-button" aria-label="Menu" aria-controls="menu"
-            aria-expanded={menuOpen} onClick={() => setOpenOn(menuOpen ? null : pathname)}
-          >
-            <Icon name="menu" />
-          </button>
-          <span className="simulation">Simulation. No real money.</span>
-          <NotificationBell key={pathname} />
-        </div>
         <main id="content" tabIndex={-1}>
           {signOut.error && <ErrorNote>{signOut.error.message}</ErrorNote>}
           <Outlet />
         </main>
+        <Footer />
       </div>
     </div>
   )

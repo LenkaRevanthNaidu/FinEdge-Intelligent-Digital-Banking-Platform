@@ -28,6 +28,7 @@
 ## Day 4 – React and AI
 - [x] Login, registration, layout and customer pages
 - [x] Staff pages: KYC, customers, loans, fraud, users, reports
+- [x] Bank-style look for every page: top bar, grouped menu, new dashboard, phone statement
 - [ ] Policy documents, chunking, embeddings, search, cited answers, conversation history
 - [ ] Tests that the assistant cannot act or show another customer's data
 

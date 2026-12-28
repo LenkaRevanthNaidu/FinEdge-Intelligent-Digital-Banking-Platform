@@ -25,19 +25,19 @@ import { LoanQueuePage } from './pages/loan-officer/LoanQueuePage.jsx'
 import { LoanReviewPage } from './pages/loan-officer/LoanReviewPage.jsx'
 import { NotificationsPage } from './pages/shared/NotificationsPage.jsx'
 
-/** Every page of every role. A page with a menu text appears in the sidebar. Every role has a dashboard at '/'. */
+/** Every page of every role. A page with a menu text appears in the sidebar, under its group title if it has one. Every role has a dashboard at '/'. */
 const PAGES = {
   CUSTOMER: [
     { path: '/', menu: 'Dashboard', icon: 'home', element: <DashboardPage /> },
     { path: '/accounts', menu: 'Accounts', icon: 'accounts', element: <AccountsPage /> },
-    { path: '/add-money', menu: 'Add money', icon: 'add', element: <AddMoneyPage /> },
-    { path: '/transfer', menu: 'Transfer', icon: 'transfer', element: <TransferPage /> },
-    { path: '/beneficiaries', menu: 'Beneficiaries', icon: 'people', element: <BeneficiariesPage /> },
     { path: '/transactions', menu: 'Transactions', icon: 'history', element: <TransactionsPage /> },
-    { path: '/loans', menu: 'Loans', icon: 'loan', element: <LoansPage /> },
+    { path: '/add-money', group: 'Payments', menu: 'Add money', icon: 'add', element: <AddMoneyPage /> },
+    { path: '/transfer', group: 'Payments', menu: 'Transfer', icon: 'transfer', element: <TransferPage /> },
+    { path: '/beneficiaries', group: 'Payments', menu: 'Beneficiaries', icon: 'people', element: <BeneficiariesPage /> },
+    { path: '/loans', group: 'Borrowing', menu: 'Loans', icon: 'loan', element: <LoansPage /> },
     { path: '/loans/:id', element: <LoanPage /> },
-    { path: '/calculator', menu: 'EMI calculator', icon: 'calculator', element: <CalculatorPage /> },
-    { path: '/profile', menu: 'Profile and KYC', icon: 'profile', element: <ProfilePage /> },
+    { path: '/calculator', group: 'Borrowing', menu: 'EMI calculator', icon: 'calculator', element: <CalculatorPage /> },
+    { path: '/profile', group: 'Service', menu: 'Profile and KYC', icon: 'profile', element: <ProfilePage /> },
   ],
   BANK_EMPLOYEE: [
     { path: '/', menu: 'Dashboard', icon: 'home', element: <EmployeeDashboard /> },

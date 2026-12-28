@@ -28,44 +28,113 @@ export function DashboardPage() {
           const account = accounts.find((item) => item.id === chosen) ?? accounts[0]
           return (
             <>
-              <div className="grid">
-                <section className="card stat balance-card">
+              <div className="overview">
+                <section className="balance-card">
                   <div className="muted">Total balance</div>
                   <div className="stat-value">{money(totalBalance)}</div>
-                  <div className="muted">{accounts.length === 1 ? '1 account' : `${accounts.length} accounts`}</div>
+                  <div className="muted">{accounts.length === 1 ? 'In 1 account' : `Across ${accounts.length} accounts`}</div>
+                  <div className="actions">
+                    <Link className="button" to="/transfer">Transfer money</Link>
+                    <Link className="button secondary" to="/add-money">Add money</Link>
+                  </div>
                 </section>
-                {accounts.map((item) => (
-                  <section className="card stat" key={item.id}>
-                    <div className="card-header" style={{ margin: 0 }}>
-                      <span className="muted">{label(item.type)} {item.maskedNumber}</span>
-                      <Badge code={item.status} />
-                    </div>
-                    <div className="stat-value">{money(item.balance)}</div>
-                    <Link to={`/transactions?account=${item.id}`}>Transactions</Link>
-                  </section>
-                ))}
+                <Card title="Your accounts" actions={<Link to="/accounts">Account details</Link>}>
+                  <ul className="list">
+                    {accounts.map((item) => (
+                      <li key={item.id}>
+                        <div>
+                          <div className="name">
+                            <Link to={`/transactions?account=${item.id}`}>{label(item.type)} account</Link>
+                            <Badge code={item.status} />
+                          </div>
+                          <div className="muted number">{item.maskedNumber}</div>
+                        </div>
+                        <strong className="number">{money(item.balance)}</strong>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
               </div>
-              <div className="actions">
-                <Link className="button" to="/transfer">Transfer money</Link>
-                <Link className="button secondary" to="/add-money">Add money</Link>
-                <Link className="button secondary" to="/loans">Loans</Link>
-                {accounts.length > 1 && (
-                  <select
-                    aria-label="Account shown below" style={{ width: 'auto', marginLeft: 'auto' }}
-                    value={account.id} onChange={(event) => setChosen(event.target.value)}
-                  >
+              <div className="overview">
+                <PayAgain />
+                <LoanSummary />
+              </div>
+              {accounts.length > 1 && (
+                <div className="account-switch">
+                  <h2>Account activity</h2>
+                  <select aria-label="Account shown below" value={account.id} onChange={(event) => setChosen(event.target.value)}>
                     {accounts.map((item) => (
                       <option key={item.id} value={item.id}>{label(item.type)} {item.maskedNumber}</option>
                     ))}
                   </select>
-                )}
-              </div>
+                </div>
+              )}
               <Activity accountId={account.id} />
             </>
           )
         }}
       </Loaded>
     </>
+  )
+}
+
+/** The saved people, one click away from a transfer. */
+function PayAgain() {
+  const beneficiaries = useApi('/beneficiaries')
+  return (
+    <Card title="Send money to" actions={<Link to="/beneficiaries">Manage beneficiaries</Link>}>
+      <Loaded from={beneficiaries}>
+        {(items) => (items.length === 0
+          ? <Empty title="Nobody saved yet."><Link to="/beneficiaries">Add a beneficiary</Link></Empty>
+          : (
+            <ul className="people">
+              {items.slice(0, 5).map((saved) => (
+                <li key={saved.id}>
+                  <Link to={`/transfer?to=${saved.accountNumber}`}>
+                    <span className="avatar" aria-hidden="true">{saved.nickname[0].toUpperCase()}</span>
+                    <span className="ellipsis">{saved.nickname}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ))}
+      </Loaded>
+    </Card>
+  )
+}
+
+function LoanSummary() {
+  const loans = useApi('/loans')
+  return (
+    <Card title="Your loans" actions={<Link to="/loans">All loans</Link>}>
+      <Loaded from={loans}>
+        {(items) => {
+          const open = items.filter((loan) => loan.status === 'ACTIVE' || loan.status === 'PENDING')
+          if (open.length === 0) {
+            return <Empty title="No running loans."><Link to="/calculator">See what a loan costs</Link></Empty>
+          }
+          return (
+            <ul className="list">
+              {open.slice(0, 3).map((loan) => (
+                <li key={loan.id}>
+                  <div>
+                    <div className="name">
+                      <Link to={`/loans/${loan.id}`}>{label(loan.type)} loan</Link>
+                      <Badge code={loan.status} />
+                    </div>
+                    <div className="muted">{money(loan.amount)} over {loan.termMonths} months</div>
+                  </div>
+                  <div className="end">
+                    <strong className="number">{money(loan.monthlyInstalment)}</strong>
+                    <div className="muted">a month</div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )
+        }}
+      </Loaded>
+    </Card>
   )
 }
 

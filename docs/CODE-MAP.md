@@ -39,6 +39,7 @@ Paths are under `frontend/src/`.
 | Same key when a transfer is retried | `lib/idempotency.js` |
 | Razorpay's payment window, and one payment from start to end | `lib/razorpay.js`, `lib/onlinePayment.js` |
 | Buttons, cards, tables, dialogs, badges | `components/ui.jsx`, look in `styles.css` |
+| Menu groups, top bar, footer | `routes.jsx` (`group`), `components/Layout.jsx`, `components/Footer.jsx` |
 | Pages | `pages/<role>/` |
 
 A new page needs one file in `pages/` and one line in `routes.jsx`.

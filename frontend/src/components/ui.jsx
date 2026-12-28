@@ -94,9 +94,9 @@ export function Field({ label: text, error, hint, children }) {
 }
 
 /** columns: [{title, cell(row), align}]. On a phone each row becomes a small card with these titles. */
-export function Table({ caption, columns, rows, rowKey = (row) => row.id }) {
+export function Table({ caption, columns, rows, rowKey = (row) => row.id, className = '' }) {
   return (
-    <div className="table-wrap">
+    <div className={`table-wrap ${className}`}>
       <table>
         <caption className="visually-hidden">{caption}</caption>
         <thead>
