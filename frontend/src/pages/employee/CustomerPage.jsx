@@ -15,7 +15,7 @@ export function CustomerPage() {
   const { id } = useParams()
   const customer = useApi(`/customers/${id}`)
   const accounts = useApi(`/customers/${id}/accounts`)
-  const [open, setOpen] = useState(null) // {what: 'deposit' | 'status', account}
+  const [open, setOpen] = useState(null) // {what: 'deposit' | 'status', account} or {what: 'reverse', transfer}
   const [history, setHistory] = useState({ id: null, version: 0 })
   const [keys] = useState(createKeyKeeper) // lives here, so a lost answer survives closing the dialog
   const toast = useToast()
@@ -25,7 +25,7 @@ export function CustomerPage() {
     accounts.reload()
     setHistory((current) => ({ ...current, version: current.version + 1 }))
   }
-  const freezing = open?.account.status === 'ACTIVE'
+  const freezing = open?.account?.status === 'ACTIVE'
 
   return (
     <>
@@ -70,12 +70,19 @@ export function CustomerPage() {
       )}
       {history.id && (
         <Card title={`Transactions of the ${accounts.data?.find((account) => account.id === history.id)?.type.toLowerCase() ?? ''} account`}>
-          <History key={`${history.id}-${history.version}`} accountId={history.id} />
+          <History key={`${history.id}-${history.version}`} accountId={history.id}
+            onReverse={(transfer) => setOpen({ what: 'reverse', transfer })} />
         </Card>
       )}
       {open?.what === 'deposit' && (
         <DepositDialog account={open.account} keys={keys} onClose={() => setOpen(null)}
           onDone={(receipt) => done(`${money(receipt.amount)} was deposited.`)} />
+      )}
+      {open?.what === 'reverse' && (
+        <ReverseDialog transfer={open.transfer} keys={keys} onClose={() => setOpen(null)}
+          onDone={({ amount, remaining }) => done(/[1-9]/.test(remaining)
+            ? `${money(amount)} was returned. ${money(remaining)} is still missing.`
+            : `${money(amount)} was returned.`)} />
       )}
       {open?.what === 'status' && (
         <ReasonDialog
@@ -89,6 +96,43 @@ export function CustomerPage() {
         />
       )}
     </>
+  )
+}
+
+function ReverseDialog({ transfer, keys, onClose, onDone }) {
+  const [reason, setReason] = useState('')
+  const [receiverAgreed, setReceiverAgreed] = useState(false)
+  const reverse = useAction(async () => {
+    const path = `/transfers/${transfer.transactionId}/reversals`
+    const body = { reason: reason.trim(), receiverAgreed }
+    const reversal = await post(path, body, { headers: { 'Idempotency-Key': keys.keyFor({ path, ...body }) } })
+    keys.forget()
+    onDone(reversal)
+  })
+  return (
+    <Dialog title="Reverse this transfer?" onClose={() => !reverse.busy && onClose()}>
+      <form className="stack" onSubmit={(event) => {
+        event.preventDefault()
+        reverse.run()
+      }}>
+        <p className="muted">
+          {money(transfer.amount)} to account {accountNumber(transfer.counterparty)}. If the receiver has spent
+          some of it, only what is left comes back, and you can reverse the rest later.
+        </p>
+        <Field label="Reason">
+          {(props) => <textarea {...props} required rows={3} maxLength={300} value={reason} onChange={(event) => setReason(event.target.value)} />}
+        </Field>
+        <label className="check">
+          <input type="checkbox" required checked={receiverAgreed} onChange={(event) => setReceiverAgreed(event.target.checked)} />
+          The receiver agreed to give the money back
+        </label>
+        {reverse.error && <ErrorNote>{reverse.error.message}</ErrorNote>}
+        <div className="actions">
+          <Button type="submit" variant="danger" busy={reverse.busy} disabled={!reason.trim() || !receiverAgreed}>Reverse transfer</Button>
+          <Button variant="secondary" disabled={reverse.busy} onClick={onClose}>Cancel</Button>
+        </div>
+      </form>
+    </Dialog>
   )
 }
 

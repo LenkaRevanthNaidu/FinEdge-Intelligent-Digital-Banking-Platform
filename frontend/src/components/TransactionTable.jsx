@@ -1,8 +1,9 @@
 import { accountNumber, dateTime, label, money } from '../lib/format.js'
 import { Icon } from './Icon.jsx'
-import { Empty, Table } from './ui.jsx'
+import { Button, Empty, Table } from './ui.jsx'
 
-export function TransactionTable({ lines, empty }) {
+/** With onReverse, every sent transfer that is not fully returned gets a button. */
+export function TransactionTable({ lines, empty, onReverse }) {
   if (lines.length === 0) return <Empty title={empty} />
   return (
     <Table
@@ -19,6 +20,7 @@ export function TransactionTable({ lines, empty }) {
               <div>
                 <div className="wrap-anywhere">{line.description || label(line.type)}</div>
                 <div className="muted">{counterparty(line)}</div>
+                {line.returnedAmount && <div className="muted">{money(line.returnedAmount)} was returned to the sender</div>}
               </div>
             </div>
           ),
@@ -30,6 +32,11 @@ export function TransactionTable({ lines, empty }) {
             : <span className="debit">−{money(line.amount)}</span>),
         },
         { title: 'Balance', align: 'end', cell: (line) => money(line.balanceAfter) },
+        ...(onReverse ? [{
+          title: 'Action',
+          cell: (line) => line.type === 'TRANSFER' && line.direction === 'DEBIT' && line.returnedAmount !== line.amount
+            && <Button variant="secondary" onClick={() => onReverse(line)}>Reverse</Button>,
+        }] : []),
       ]}
     />
   )

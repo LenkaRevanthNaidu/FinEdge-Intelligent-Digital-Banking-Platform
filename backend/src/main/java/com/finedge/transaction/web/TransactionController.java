@@ -2,15 +2,18 @@ package com.finedge.transaction.web;
 
 import com.finedge.common.web.CurrentUser;
 import com.finedge.common.web.PageResponse;
+import com.finedge.transaction.api.TransferReversals.Reversal;
 import com.finedge.transaction.service.MoneyMovementService;
 import com.finedge.transaction.service.MoneyMovementService.DepositCommand;
 import com.finedge.transaction.service.MoneyMovementService.TransferCommand;
 import com.finedge.transaction.service.ReconciliationService;
 import com.finedge.transaction.service.ReconciliationService.ReconciliationReport;
+import com.finedge.transaction.service.ReversalService;
 import com.finedge.transaction.service.StatementService;
 import com.finedge.transaction.service.StatementService.StatementLine;
 import com.finedge.transaction.service.TransactionReceipt;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -57,13 +60,21 @@ class TransactionController {
             @Size(max = 140) String description) {
     }
 
+    /** A bank may not take money back from a customer who does not agree, unless it is confirmed fraud. */
+    record ReversalRequest(
+            @NotBlank @Size(max = 300) String reason,
+            @AssertTrue(message = "the receiver must agree first") boolean receiverAgreed) {
+    }
+
     private final MoneyMovementService movements;
+    private final ReversalService reversals;
     private final StatementService statements;
     private final ReconciliationService reconciliation;
 
-    TransactionController(MoneyMovementService movements, StatementService statements,
-                          ReconciliationService reconciliation) {
+    TransactionController(MoneyMovementService movements, ReversalService reversals,
+                          StatementService statements, ReconciliationService reconciliation) {
         this.movements = movements;
+        this.reversals = reversals;
         this.statements = statements;
         this.reconciliation = reconciliation;
     }
@@ -76,6 +87,17 @@ class TransactionController {
         return respond(movements.transfer(CurrentUser.id(authentication), idempotencyKey,
                 new TransferCommand(request.fromAccountId(), request.toAccountNumber(), twoDecimals(request.amount()),
                         clean(request.description()))));
+    }
+
+    @PostMapping("/transfers/{transferId}/reversals")
+    @PreAuthorize("hasAuthority('TRANSFER_REVERSE')")
+    ResponseEntity<Reversal> reverse(
+            @PathVariable UUID transferId,
+            @RequestHeader(IDEMPOTENCY_KEY) @Pattern(regexp = KEY_FORMAT) String idempotencyKey,
+            @Valid @RequestBody ReversalRequest request, Authentication authentication) {
+        Reversal reversal = reversals.reverseWrongTransfer(CurrentUser.id(authentication), idempotencyKey, transferId,
+                request.reason().strip());
+        return ResponseEntity.status(reversal.replayed() ? HttpStatus.OK : HttpStatus.CREATED).body(reversal);
     }
 
     @PostMapping("/deposits")

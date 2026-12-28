@@ -68,11 +68,16 @@ public class BankAccount {
     }
 
     public BigDecimal debit(BigDecimal amount) {
-        requirePositive(amount);
         if (status == AccountStatus.FROZEN) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "ACCOUNT_FROZEN",
                     "This account is frozen. Contact the bank.");
         }
+        return debitEvenIfFrozen(amount);
+    }
+
+    /** A freeze stops the customer, not the bank returning stolen money. The balance rule stays. */
+    public BigDecimal debitEvenIfFrozen(BigDecimal amount) {
+        requirePositive(amount);
         if (!covers(amount)) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "INSUFFICIENT_FUNDS",
                     "The account balance is too low.");
@@ -92,12 +97,16 @@ public class BankAccount {
     }
 
     public BigDecimal credit(BigDecimal amount) {
-        requirePositive(amount);
         if (status == AccountStatus.FROZEN) {
             // Does not say why, because the sender should not learn about another customer's account.
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "ACCOUNT_CANNOT_RECEIVE",
                     "The receiving account cannot accept money right now.");
         }
+        return creditEvenIfFrozen(amount);
+    }
+
+    public BigDecimal creditEvenIfFrozen(BigDecimal amount) {
+        requirePositive(amount);
         balance = balance.add(amount);
         return balance;
     }

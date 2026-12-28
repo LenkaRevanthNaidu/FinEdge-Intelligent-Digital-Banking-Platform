@@ -132,6 +132,8 @@ input, select, textarea { width: 100%; min-height: 42px; padding: 8px 12px; bord
 input[aria-invalid], select[aria-invalid], textarea[aria-invalid] { border-color: var(--bad); }
 input[type="file"] { padding: 7px; }
 .hint { color: var(--ink-soft); font-size: 0.86rem; }
+.check { display: flex; gap: 10px; align-items: center; }
+.check input { width: 18px; min-height: 18px; flex: none; }
 .field-error { color: var(--bad); font-size: 0.86rem; }
 .filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
 .filters .field { flex: 1 1 160px; max-width: 280px; }

@@ -11,6 +11,8 @@ public interface BankTransactionRepository extends Repository<BankTransaction, U
 
     BankTransaction saveAndFlush(BankTransaction transaction);
 
+    Optional<BankTransaction> findById(UUID id);
+
     long count();
 
     Optional<BankTransaction> findByInitiatedByAndIdempotencyKey(UUID initiatedBy, String idempotencyKey);

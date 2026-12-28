@@ -17,6 +17,9 @@ public interface LedgerEntryRepository extends Repository<LedgerEntry, Long> {
     record AccountTotal(UUID accountId, BigDecimal balance) {
     }
 
+    record ReturnedTotal(UUID transferId, BigDecimal amount) {
+    }
+
     LedgerEntry save(LedgerEntry entry);
 
     List<LedgerEntry> findByTransactionIdOrderById(UUID transactionId);
@@ -40,6 +43,15 @@ public interface LedgerEntryRepository extends Repository<LedgerEntry, Long> {
             where e.accountId = :accountId and e.direction = EntryDirection.DEBIT
               and e.transaction.type = TransactionType.TRANSFER and e.createdAt > :after and e.createdAt <= :until""")
     long countTransfersOut(UUID accountId, Instant after, Instant until);
+
+    /** How much of each transfer went back so far. Transfers without a reversal are left out. */
+    @Query("""
+            select new com.finedge.transaction.domain.LedgerEntryRepository$ReturnedTotal(
+                e.transaction.reversesTransactionId, sum(e.amount))
+            from LedgerEntry e
+            where e.transaction.reversesTransactionId in :transferIds and e.direction = EntryDirection.CREDIT
+            group by e.transaction.reversesTransactionId""")
+    List<ReturnedTotal> sumReturned(Collection<UUID> transferIds);
 
     @Query("""
             select new com.finedge.transaction.domain.LedgerEntryRepository$AccountTotal(e.accountId,

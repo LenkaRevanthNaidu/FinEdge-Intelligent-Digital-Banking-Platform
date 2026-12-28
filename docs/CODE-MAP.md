@@ -7,7 +7,7 @@ Start here instead of reading the whole project. Paths are under `backend/src/ma
 | `auth` | `AuthService`, `TokenService`, `UserAdminService`, `SecurityConfig` | nothing | customer |
 | `customer` | `CustomerService`, `KycService`, `CustomerAssignmentService` | `CustomerDirectory` (find by id or user, names for a list), `CustomerOnboarding`, `StaffDirectory` | – |
 | `account` | `AccountService`, `AccountSummaryService` (Redis), `AccountLedgerAdapter` | `AccountDirectory` (find, ownership), `AccountPostings` (lock, debit, credit), `AccountFreezing`, `AccountNumber` | customer |
-| `transaction` | `MoneyMovementService` (rules), `LedgerService` (entries), `StatementService`, `ReconciliationService`, `BeneficiaryService` | `LoanPostings`, `TopUpPostings`, `InterestPostings`, `TransferHistory`, `TransactionEvents` | account, customer |
+| `transaction` | `MoneyMovementService` (rules), `ReversalService` (undoing a transfer), `LedgerService` (entries), `StatementService`, `ReconciliationService`, `BeneficiaryService` | `LoanPostings`, `TopUpPostings`, `InterestPostings`, `TransferReversals`, `TransferHistory`, `TransactionEvents` | account, customer |
 | `loan` | `LoanService`, `LoanCollectionService` (due instalments, late fees), `LoanPayments`, `EmiCalculator`, `LoanApplication` | `LoanEvents`, `LoanInstalments`, `LoanCollections` | account, customer, transaction |
 | `fraud` | `FraudListener` → `FraudDetectionService` → `FraudScorer`; `FraudInvestigationService` | `FraudEvents` | account, customer, transaction |
 | `payment` | `PaymentService` (Razorpay calls, signature, webhook) → `SettlementService` (database), `RazorpayClient`, `RazorpayProperties` (test keys only) | nothing | account, customer, transaction, loan |
@@ -23,8 +23,8 @@ Start here instead of reading the whole project. Paths are under `backend/src/ma
 |---|---|
 | All endpoints and who may call them | `README.md`, section *API so far*, or Swagger UI while the app runs |
 | Limits, loan products, late fee, savings rate, fraud points, cache time | `backend/src/main/resources/application.yml` |
-| Tables | `backend/src/main/resources/db/migration/`, V1 to V14 |
-| Permissions and roles | Migration V1, later ones in V5, V6, V12 and V14 |
+| Tables | `backend/src/main/resources/db/migration/`, V1 to V15 |
+| Permissions and roles | Migration V1, later ones in V5, V6, V12, V14 and V15 |
 | Test helpers | `AbstractIT` (login, staff, KYC, `eventually`), `BankingIT` (`holder("100.00")` is a verified customer with money), `FakeRazorpay` |
 
 ## The website

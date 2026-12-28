@@ -25,9 +25,17 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 class LedgerService {
 
-    /** idempotencyKey is chosen by the client, once per intended movement. */
+    /**
+     * idempotencyKey is chosen by the client, once per intended movement. The last two are for reversals:
+     * the transfer being reversed, and whether the money moves although an account is frozen.
+     */
     record Movement(TransactionType type, UUID userId, String idempotencyKey, UUID fromAccountId, UUID toAccountId,
-                    BigDecimal amount, String description) {
+                    BigDecimal amount, String description, UUID reversesTransactionId, boolean evenIfFrozen) {
+
+        Movement(TransactionType type, UUID userId, String idempotencyKey, UUID fromAccountId, UUID toAccountId,
+                 BigDecimal amount, String description) {
+            this(type, userId, idempotencyKey, fromAccountId, toAccountId, amount, description, null, false);
+        }
     }
 
     private final BankTransactionRepository transactions;
@@ -51,14 +59,19 @@ class LedgerService {
         BankTransaction transaction;
         try {
             transaction = transactions.saveAndFlush(new BankTransaction(movement.type(), movement.userId(),
-                    movement.idempotencyKey(), movement.description(), clock.instant()));
+                    movement.idempotencyKey(), movement.description(), movement.reversesTransactionId(),
+                    clock.instant()));
         } catch (DataIntegrityViolationException ex) {
             // The same key arrived at the same moment for different accounts, so the row lock did not
             // make them wait for each other. The unique constraint did.
             throw keyReused();
         }
-        BigDecimal fromBalance = postings.debit(movement.fromAccountId(), movement.amount());
-        BigDecimal toBalance = postings.credit(movement.toAccountId(), movement.amount());
+        BigDecimal fromBalance = movement.evenIfFrozen()
+                ? postings.debitEvenIfFrozen(movement.fromAccountId(), movement.amount())
+                : postings.debit(movement.fromAccountId(), movement.amount());
+        BigDecimal toBalance = movement.evenIfFrozen()
+                ? postings.creditEvenIfFrozen(movement.toAccountId(), movement.amount())
+                : postings.credit(movement.toAccountId(), movement.amount());
         LedgerEntry debit = entries.save(new LedgerEntry(transaction, movement.fromAccountId(),
                 EntryDirection.DEBIT, movement.amount(), fromBalance));
         LedgerEntry credit = entries.save(new LedgerEntry(transaction, movement.toAccountId(),
@@ -92,7 +105,7 @@ class LedgerService {
                                        boolean replayed) {
         Map<UUID, String> numbers = accounts.accountNumbers(List.of(debit.getAccountId(), credit.getAccountId()));
         LedgerEntry callerSide = switch (transaction.getType()) {
-            case DEPOSIT, LOAN_DISBURSEMENT, TOP_UP, INTEREST -> credit;
+            case DEPOSIT, LOAN_DISBURSEMENT, TOP_UP, INTEREST, REVERSAL -> credit;
             case TRANSFER, LOAN_REPAYMENT, LATE_FEE -> debit;
         };
         return new TransactionReceipt(transaction.getId(), transaction.getType(),
@@ -100,7 +113,7 @@ class LedgerService {
                 transaction.getDescription(), callerSide.getBalanceAfter(), transaction.getCreatedAt(), replayed);
     }
 
-    private static ApiException keyReused() {
+    static ApiException keyReused() {
         return new ApiException(HttpStatus.CONFLICT, "IDEMPOTENCY_KEY_REUSED",
                 "This Idempotency-Key was already used for a different request.");
     }

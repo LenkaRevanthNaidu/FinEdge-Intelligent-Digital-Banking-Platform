@@ -41,6 +41,34 @@ class FraudIT extends BankingIT {
     }
 
     @Test
+    void stolenMoneyGoesBackAlthoughBothAccountsAreFrozen() throws Exception {
+        Holder asha = holder("60000.00");
+        Holder ravi = holder("0");
+        String alertId = raiseAlert(asha, ravi);
+        Employee analyst = newStaff("FRAUD_ANALYST");
+        addBeneficiary(ravi, asha.accountNumber());
+        transfer(ravi, asha.accountNumber(), newKey(), "9000.00").andExpect(status().isCreated());
+        setAccountStatus(ravi, "FROZEN");
+
+        act(alertId, "investigate", analyst, "");
+        returnMoney(alertId, analyst, newKey()).andExpect(jsonPath("$.code").value("FRAUD_NOT_CONFIRMED"));
+        act(alertId, "close", analyst, "{\"confirmedFraud\":true,\"notes\":\"Stolen\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.returnedAmount").value("0.00"));
+        returnMoney(alertId, newStaff("FRAUD_ANALYST"), newKey())
+                .andExpect(jsonPath("$.code").value("NOT_YOUR_INVESTIGATION"));
+
+        String key = newKey();
+        for (int press = 0; press < 2; press++) {   // the second is a retry after a lost answer
+            returnMoney(alertId, analyst, key).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.returnedAmount").value("50000.00"));
+        }
+        assertThat(balance(ravi)).isEqualByComparingTo("0.00");
+        assertThat(balance(asha)).isEqualByComparingTo("60000.00");
+        assertThat(accountStatus(asha)).isEqualTo("FROZEN");
+        returnMoney(alertId, analyst, newKey()).andExpect(jsonPath("$.code").value("NOTHING_TO_RETURN"));
+    }
+
+    @Test
     void falseAlarmReleasesOnlyItsOwnFreeze() throws Exception {
         Employee analyst = newStaff("FRAUD_ANALYST");
         String notFraud = "{\"confirmedFraud\":false,\"notes\":\"Customer confirmed it\"}";
@@ -89,6 +117,10 @@ class FraudIT extends BankingIT {
         eventually(() -> assertThat(alertCount(from)).isEqualTo(1));
         return jdbc.sql("select id::text from fraud_alerts where account_id = ?::uuid").param(from.accountId())
                 .query(String.class).single();
+    }
+
+    private ResultActions returnMoney(String alertId, Employee analyst, String key) throws Exception {
+        return money(ALERTS + "/" + alertId + "/return-money", analyst.authorization(), key, "");
     }
 
     private long alertCount(Holder holder) {

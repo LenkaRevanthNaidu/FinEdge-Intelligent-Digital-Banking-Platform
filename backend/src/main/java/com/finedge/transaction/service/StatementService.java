@@ -2,9 +2,11 @@ package com.finedge.transaction.service;
 
 import com.finedge.account.api.AccountDirectory;
 import com.finedge.common.error.ApiException;
+import com.finedge.transaction.domain.BankTransaction;
 import com.finedge.transaction.domain.EntryDirection;
 import com.finedge.transaction.domain.LedgerEntry;
 import com.finedge.transaction.domain.LedgerEntryRepository;
+import com.finedge.transaction.domain.LedgerEntryRepository.ReturnedTotal;
 import com.finedge.transaction.domain.TransactionType;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -22,10 +24,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class StatementService {
 
-    /** counterparty is the account number on the other side. */
+    /** counterparty is the account number on the other side. returnedAmount is null unless a transfer was reversed. */
     public record StatementLine(UUID transactionId, TransactionType type, EntryDirection direction,
                                 BigDecimal amount, BigDecimal balanceAfter, String counterparty,
-                                String description, Instant createdAt) {
+                                String description, Instant createdAt, BigDecimal returnedAmount) {
     }
 
     private final LedgerEntryRepository entries;
@@ -53,10 +55,19 @@ public class StatementService {
                 .findByAccountIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByIdDesc(accountId, start, end,
                         PageRequest.of(page, size));
         Map<UUID, String> counterparties = counterparties(accountId, found.getContent());
+        Map<UUID, BigDecimal> returned = returned(found.getContent());
         return found.map(entry -> new StatementLine(entry.getTransaction().getId(), entry.getTransaction().getType(),
                 entry.getDirection(), entry.getAmount(), entry.getBalanceAfter(),
                 counterparties.get(entry.getTransaction().getId()), entry.getTransaction().getDescription(),
-                entry.getTransaction().getCreatedAt()));
+                entry.getTransaction().getCreatedAt(), returned.get(entry.getTransaction().getId())));
+    }
+
+    private Map<UUID, BigDecimal> returned(List<LedgerEntry> page) {
+        List<UUID> transferIds = page.stream().map(LedgerEntry::getTransaction)
+                .filter(transaction -> transaction.getType() == TransactionType.TRANSFER)
+                .map(BankTransaction::getId).toList();
+        return entries.sumReturned(transferIds).stream()
+                .collect(Collectors.toMap(ReturnedTotal::transferId, ReturnedTotal::amount));
     }
 
     /** Two queries for the whole page, instead of one or two for every line (N+1). */

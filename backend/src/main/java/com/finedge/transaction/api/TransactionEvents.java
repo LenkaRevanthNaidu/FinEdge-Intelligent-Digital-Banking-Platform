@@ -16,6 +16,12 @@ public interface TransactionEvents {
                              Instant beneficiaryAddedAt, Instant completedAt) {
     }
 
+    /** The sender is the one who gets the money back. amount can be less than the whole transfer. */
+    record TransferReversed(UUID reversalId, UUID transferId, UUID senderUserId, String senderAccountNumber,
+                            UUID receiverUserId, String receiverAccountNumber, BigDecimal amount,
+                            boolean betweenOwnAccounts) {
+    }
+
     record DepositCompleted(UUID transactionId, UUID receiverUserId, String toAccountNumber, BigDecimal amount) {
     }
 

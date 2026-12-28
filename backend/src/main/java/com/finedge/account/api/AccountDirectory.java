@@ -14,6 +14,9 @@ public interface AccountDirectory {
 
     Optional<AccountRef> findOwnedBy(UUID accountId, UUID customerId);
 
+    /** For work inside the bank. It does not check who is asking. */
+    Optional<AccountRef> findById(UUID accountId);
+
     /** Customer accounts only. The bank's internal accounts are never found by number. */
     Optional<AccountRef> findByNumber(String accountNumber);
 
