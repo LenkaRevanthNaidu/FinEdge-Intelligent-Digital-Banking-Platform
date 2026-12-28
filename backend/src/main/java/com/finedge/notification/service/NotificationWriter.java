@@ -13,6 +13,7 @@ import com.finedge.notification.domain.Notification;
 import com.finedge.notification.domain.NotificationRepository;
 import com.finedge.notification.domain.NotificationType;
 import com.finedge.transaction.api.TransactionEvents.DepositCompleted;
+import com.finedge.transaction.api.TransactionEvents.TopUpCompleted;
 import com.finedge.transaction.api.TransactionEvents.TransferCompleted;
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -43,6 +44,7 @@ public class NotificationWriter {
         switch (event.type()) {
             case "TransferCompleted" -> transfer(event, reader.data(event, TransferCompleted.class));
             case "DepositCompleted" -> deposit(event, reader.data(event, DepositCompleted.class));
+            case "TopUpCompleted" -> topUp(event, reader.data(event, TopUpCompleted.class));
             case "LoanApproved" -> loanApproved(event, reader.data(event, LoanApproved.class));
             case "LoanRejected" -> loanRejected(event, reader.data(event, LoanRejected.class));
             case "LoanInstalmentPaid" -> instalmentPaid(event, reader.data(event, LoanInstalmentPaid.class));
@@ -66,6 +68,12 @@ public class NotificationWriter {
     private void deposit(EventEnvelope event, DepositCompleted deposit) {
         save(event, deposit.receiverUserId(), NotificationType.TRANSACTION, "Cash deposited",
                 money(deposit.amount()) + " was added to account " + masked(deposit.toAccountNumber()) + ".");
+    }
+
+    private void topUp(EventEnvelope event, TopUpCompleted topUp) {
+        save(event, topUp.receiverUserId(), NotificationType.TRANSACTION, "Money added",
+                money(topUp.amount()) + " was added to account " + masked(topUp.toAccountNumber())
+                        + " with Razorpay (test mode).");
     }
 
     private void loanApproved(EventEnvelope event, LoanApproved loan) {

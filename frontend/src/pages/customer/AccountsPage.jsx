@@ -49,7 +49,10 @@ export function AccountsPage() {
                     <div className="actions">
                       <Link className="button secondary" to={`/transactions?account=${account.id}`}>Transactions</Link>
                       {account.status === 'ACTIVE' && (
-                        <Link className="button secondary" to={`/transfer?from=${account.id}`}>Transfer</Link>
+                        <>
+                          <Link className="button secondary" to={`/transfer?from=${account.id}`}>Transfer</Link>
+                          <Link className="button secondary" to={`/add-money?to=${account.id}`}>Add money</Link>
+                        </>
                       )}
                     </div>
                   </section>

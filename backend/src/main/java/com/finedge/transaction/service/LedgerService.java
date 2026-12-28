@@ -92,7 +92,7 @@ class LedgerService {
                                        boolean replayed) {
         Map<UUID, String> numbers = accounts.accountNumbers(List.of(debit.getAccountId(), credit.getAccountId()));
         LedgerEntry callerSide = switch (transaction.getType()) {
-            case DEPOSIT, LOAN_DISBURSEMENT -> credit;
+            case DEPOSIT, LOAN_DISBURSEMENT, TOP_UP -> credit;
             case TRANSFER, LOAN_REPAYMENT -> debit;
         };
         return new TransactionReceipt(transaction.getId(), transaction.getType(),

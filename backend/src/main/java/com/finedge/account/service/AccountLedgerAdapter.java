@@ -2,6 +2,7 @@ package com.finedge.account.service;
 
 import com.finedge.account.api.AccountDirectory;
 import com.finedge.account.api.AccountPostings;
+import com.finedge.account.domain.AccountStatus;
 import com.finedge.account.domain.BankAccount;
 import com.finedge.account.domain.BankAccountRepository;
 import com.finedge.account.domain.BankAccountRepository.AccountBalance;
@@ -48,6 +49,12 @@ class AccountLedgerAdapter implements AccountDirectory, AccountPostings {
     public Optional<AccountRef> findVisibleTo(UUID accountId, UUID userId) {
         return accounts.findRef(accountId).filter(account -> customers.findById(account.customerId())
                 .filter(owner -> owner.isOwnedBy(userId) || owner.isAssignedTo(userId)).isPresent());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isActive(UUID accountId) {
+        return accounts.existsByIdAndStatus(accountId, AccountStatus.ACTIVE);
     }
 
     @Override

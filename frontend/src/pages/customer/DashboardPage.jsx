@@ -47,6 +47,7 @@ export function DashboardPage() {
               </div>
               <div className="actions">
                 <Link className="button" to="/transfer">Transfer money</Link>
+                <Link className="button secondary" to="/add-money">Add money</Link>
                 <Link className="button secondary" to="/loans">Loans</Link>
                 {accounts.length > 1 && (
                   <select

@@ -15,7 +15,7 @@ import java.util.List;
 class ModuleBoundaryTest {
 
     private static final List<String> MODULES = List.of("auth", "customer", "account", "transaction",
-            "loan", "fraud", "notification");
+            "loan", "fraud", "notification", "payment");
 
     @ArchTest
     static void modulesUseOnlyEachOthersApiPackage(JavaClasses classes) {

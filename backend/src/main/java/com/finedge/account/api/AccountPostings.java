@@ -17,6 +17,9 @@ public interface AccountPostings {
     /** Where loans are paid from and repaid to. Created by migration V8. */
     UUID LOAN_ACCOUNT_ID = new UUID(0, 2);
 
+    /** What Razorpay owes the bank, the other side of every top-up. Created by migration V12. */
+    UUID RAZORPAY_ACCOUNT_ID = new UUID(0, 3);
+
     /** Makes other transactions wait until this one ends. Always lock every account in one call. */
     void lock(Collection<UUID> accountIds);
 

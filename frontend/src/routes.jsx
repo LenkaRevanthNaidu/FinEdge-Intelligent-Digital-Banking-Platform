@@ -1,4 +1,5 @@
 import { AccountsPage } from './pages/customer/AccountsPage.jsx'
+import { AddMoneyPage } from './pages/customer/AddMoneyPage.jsx'
 import { BeneficiariesPage } from './pages/customer/BeneficiariesPage.jsx'
 import { CalculatorPage } from './pages/customer/CalculatorPage.jsx'
 import { DashboardPage } from './pages/customer/DashboardPage.jsx'
@@ -29,6 +30,7 @@ const PAGES = {
   CUSTOMER: [
     { path: '/', menu: 'Dashboard', icon: 'home', element: <DashboardPage /> },
     { path: '/accounts', menu: 'Accounts', icon: 'accounts', element: <AccountsPage /> },
+    { path: '/add-money', menu: 'Add money', icon: 'add', element: <AddMoneyPage /> },
     { path: '/transfer', menu: 'Transfer', icon: 'transfer', element: <TransferPage /> },
     { path: '/beneficiaries', menu: 'Beneficiaries', icon: 'people', element: <BeneficiariesPage /> },
     { path: '/transactions', menu: 'Transactions', icon: 'history', element: <TransactionsPage /> },

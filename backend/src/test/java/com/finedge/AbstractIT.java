@@ -53,6 +53,8 @@ public abstract class AbstractIT {
     private static final GenericContainer<?> REDIS =
             new GenericContainer<>("redis:7.4-alpine").withExposedPorts(6379);
 
+    protected static final FakeRazorpay RAZORPAY = new FakeRazorpay();
+
     static {
         // Tests do not run FinEdgeApplication.main, so they set the time zone themselves.
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
@@ -77,6 +79,10 @@ public abstract class AbstractIT {
         registry.add("finedge.messaging.consumer-retry-delay-ms", () -> "100");
         registry.add("finedge.security.jwt-secret", () -> "dGVzdC1vbmx5LXNlY3JldC10aGF0LWlzLWxvbmctZW5vdWdoLTEyMw==");
         registry.add("finedge.security.refresh-cookie-secure", () -> "true");
+        registry.add("finedge.razorpay.base-url", RAZORPAY::url);
+        registry.add("finedge.razorpay.key-id", () -> FakeRazorpay.KEY_ID);
+        registry.add("finedge.razorpay.key-secret", () -> FakeRazorpay.KEY_SECRET);
+        registry.add("finedge.razorpay.webhook-secret", () -> FakeRazorpay.WEBHOOK_SECRET);
         registry.add("finedge.kyc.storage-dir", () -> "target/test-kyc");
         registry.add("finedge.bootstrap-admin.email", () -> ADMIN_EMAIL);
         registry.add("finedge.bootstrap-admin.password", () -> PASSWORD);

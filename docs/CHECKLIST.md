@@ -31,6 +31,10 @@
 - [ ] Policy documents, chunking, embeddings, search, cited answers, conversation history
 - [ ] Tests that the assistant cannot act or show another customer's data
 
+## Extra – Payments
+- [x] "Add money" with Razorpay test mode: orders, signature check, webhook, ledger, page. Tested with a stand-in for Razorpay
+- [ ] One payment with real Razorpay test keys
+
 ## Day 5 – Delivery
 - [ ] Dockerfiles, full Compose stack
 - [ ] GitHub Actions, SonarQube
@@ -49,6 +53,9 @@ Charts, role-editing screens, live customer data in the chatbot, SNS/SQS code. *
 - An access token keeps working for up to 10 minutes after logout or after an account is disabled.
 - Registration says when an email is taken. A production bank would confirm by email instead.
 - There is no per-IP rate limit, password reset or email verification.
+- A refund made in Razorpay's dashboard does not take the money back out of the FinEdge account.
+- An order that was never paid stays pending in the customer's list.
+- Every top-up locks the one Razorpay account, so they run one at a time.
 - KYC identity numbers and files are stored unencrypted, and files are not scanned for viruses. Use invented data only.
 - Transfers have no reversal, and accounts cannot be closed. Confirming fraud freezes the account but does not return the money.
 - Every cash deposit locks the one cash account, and every loan payment the one loan account, so they run one at a time.
