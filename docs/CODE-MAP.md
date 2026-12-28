@@ -25,18 +25,35 @@ Start here instead of reading the whole project. Paths are under `backend/src/ma
 | Permissions and roles | Migration V1, later ones in V5 and V6 |
 | Test helpers | `AbstractIT` (login, staff, KYC, `eventually`), `BankingIT` (`holder("100.00")` is a verified customer with money) |
 
+## The website
+
+Paths are under `frontend/src/`.
+
+| Looking for | Go to |
+|---|---|
+| Which page belongs to which role, and the sidebar | `routes.jsx` |
+| Requests, tokens, refresh, errors | `api/client.js` |
+| Loading data, sending changes, forms | `lib/useApi.js`, `lib/useAction.js`, `lib/useForm.js` |
+| Money, dates, labels, amount check | `lib/format.js` |
+| Same key when a transfer is retried | `lib/idempotency.js` |
+| Buttons, cards, tables, dialogs, badges | `components/ui.jsx`, look in `styles.css` |
+| Pages | `pages/<role>/` |
+
+A new page needs one file in `pages/` and one line in `routes.jsx`.
+
 ## Rules every change follows
 
 - Money is `BigDecimal`, moves only through `LedgerService`, and is text in JSON.
 - Ownership is checked in the service. Someone else's id gives 404.
 - A business error is an `ApiException` with a stable `code`.
 - An event is added to the outbox inside the business transaction. Consumers call `ProcessedEvents.markFirstTime` first.
+- The website never calculates money. It shows what the backend sends.
 - A new module goes into the `MODULES` list in `ModuleBoundaryTest`.
 
-## For Day 4
+## For the AI assistant
 
 - Login answers `{accessToken}` and sets the refresh token as an HttpOnly cookie for `/api/v1/auth`. The access token lives for 10 minutes.
 - Errors are JSON with `status`, `detail`, `code` and, for forms, `errors[].field`.
 - Lists are `{items, page, size, totalItems, totalPages}`.
-- CORS is not set up. Use the Vite proxy for `/api`.
+- CORS is not set up. Vite passes `/api` on (`frontend/vite.config.js`).
 - The permission `CHAT_USE` exists. `pgvector` is in the database image, but no migration has enabled the extension yet.

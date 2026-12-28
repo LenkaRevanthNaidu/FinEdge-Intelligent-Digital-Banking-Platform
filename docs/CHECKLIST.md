@@ -26,8 +26,8 @@
 - [x] Redis summaries with TTL and invalidation
 
 ## Day 4 – React and AI
-- [ ] Login, layout and customer pages
-- [ ] Staff pages: KYC, loans, fraud, admin
+- [x] Login, registration, layout and customer pages
+- [x] Staff pages: KYC, customers, loans, fraud, users, reports
 - [ ] Policy documents, chunking, embeddings, search, cited answers, conversation history
 - [ ] Tests that the assistant cannot act or show another customer's data
 
@@ -40,7 +40,11 @@
 ## Cut first if time runs out
 Charts, role-editing screens, live customer data in the chatbot, SNS/SQS code. **Never cut:** ledger correctness, permission checks, transfer tests.
 
-## Known gaps after Day 3
+## Known gaps after the Day 4 website
+- The website has no audit page, because the backend has no endpoint that reads audit records yet.
+- An administrator chooses a role when adding staff. Roles and permissions cannot be edited.
+- The chatbot page comes with the AI assistant.
+- The full browser walk through all five roles was run by script on 28 Dec 2026, but that script is not in the repository.
 - Chat and audit-reading permissions are stored, but their endpoints do not exist yet.
 - An access token keeps working for up to 10 minutes after logout or after an account is disabled.
 - Registration says when an email is taken. A production bank would confirm by email instead.

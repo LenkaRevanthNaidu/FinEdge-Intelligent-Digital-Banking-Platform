@@ -1,0 +1,60 @@
+import { AccountsPage } from './pages/customer/AccountsPage.jsx'
+import { BeneficiariesPage } from './pages/customer/BeneficiariesPage.jsx'
+import { CalculatorPage } from './pages/customer/CalculatorPage.jsx'
+import { DashboardPage } from './pages/customer/DashboardPage.jsx'
+import { LoanPage } from './pages/customer/LoanPage.jsx'
+import { LoansPage } from './pages/customer/LoansPage.jsx'
+import { ProfilePage } from './pages/customer/ProfilePage.jsx'
+import { TransactionsPage } from './pages/customer/TransactionsPage.jsx'
+import { TransferPage } from './pages/customer/TransferPage.jsx'
+import { AllCustomersPage } from './pages/admin/AllCustomersPage.jsx'
+import { ReportsPage } from './pages/admin/ReportsPage.jsx'
+import { UsersPage } from './pages/admin/UsersPage.jsx'
+import { CustomerPage } from './pages/employee/CustomerPage.jsx'
+import { KycQueuePage } from './pages/employee/KycQueuePage.jsx'
+import { KycReviewPage } from './pages/employee/KycReviewPage.jsx'
+import { MyCustomersPage } from './pages/employee/MyCustomersPage.jsx'
+import { FraudAlertPage } from './pages/fraud/FraudAlertPage.jsx'
+import { FraudAlertsPage } from './pages/fraud/FraudAlertsPage.jsx'
+import { LoanQueuePage } from './pages/loan-officer/LoanQueuePage.jsx'
+import { LoanReviewPage } from './pages/loan-officer/LoanReviewPage.jsx'
+import { NotificationsPage } from './pages/shared/NotificationsPage.jsx'
+
+/** Every page of every role. A page with a menu text appears in the sidebar. The first page is the start page. */
+const PAGES = {
+  CUSTOMER: [
+    { path: '/', menu: 'Dashboard', icon: 'home', element: <DashboardPage /> },
+    { path: '/accounts', menu: 'Accounts', icon: 'accounts', element: <AccountsPage /> },
+    { path: '/transfer', menu: 'Transfer', icon: 'transfer', element: <TransferPage /> },
+    { path: '/beneficiaries', menu: 'Beneficiaries', icon: 'people', element: <BeneficiariesPage /> },
+    { path: '/transactions', menu: 'Transactions', icon: 'history', element: <TransactionsPage /> },
+    { path: '/loans', menu: 'Loans', icon: 'loan', element: <LoansPage /> },
+    { path: '/loans/:id', element: <LoanPage /> },
+    { path: '/calculator', menu: 'EMI calculator', icon: 'calculator', element: <CalculatorPage /> },
+    { path: '/profile', menu: 'Profile and KYC', icon: 'profile', element: <ProfilePage /> },
+  ],
+  BANK_EMPLOYEE: [
+    { path: '/kyc', menu: 'KYC review', icon: 'check', element: <KycQueuePage /> },
+    { path: '/kyc/:id', element: <KycReviewPage /> },
+    { path: '/customers', menu: 'My customers', icon: 'people', element: <MyCustomersPage /> },
+    { path: '/customers/:id', element: <CustomerPage /> },
+  ],
+  LOAN_OFFICER: [
+    { path: '/loan-review', menu: 'Loan review', icon: 'loan', element: <LoanQueuePage /> },
+    { path: '/loan-review/:id', element: <LoanReviewPage /> },
+    { path: '/calculator', menu: 'EMI calculator', icon: 'calculator', element: <CalculatorPage /> },
+  ],
+  FRAUD_ANALYST: [
+    { path: '/fraud', menu: 'Fraud alerts', icon: 'shield', element: <FraudAlertsPage /> },
+    { path: '/fraud/:id', element: <FraudAlertPage /> },
+  ],
+  ADMIN: [
+    { path: '/reports', menu: 'Reports', icon: 'report', element: <ReportsPage /> },
+    { path: '/users', menu: 'Users', icon: 'people', element: <UsersPage /> },
+    { path: '/customers', menu: 'Customers', icon: 'profile', element: <AllCustomersPage /> },
+  ],
+}
+
+const SHARED = [{ path: '/notifications', element: <NotificationsPage /> }]
+
+export const pagesFor = (user) => [...user.roles.flatMap((role) => PAGES[role] ?? []), ...SHARED]
