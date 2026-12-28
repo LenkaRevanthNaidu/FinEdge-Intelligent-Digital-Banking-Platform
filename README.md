@@ -11,7 +11,7 @@ A portfolio **simulation** of a digital bank. It never touches real money or rea
 
 | Tool | Version | Check with |
 |---|---|---|
-| Java JDK | 21 | `java -version` |
+| Java JDK | 21 or newer | `java -version` |
 | Docker Desktop, running | Compose v2 | `docker compose version` |
 | Node.js | 22.22 or newer | `node -v` |
 | Git | any recent | `git --version` |
