@@ -22,7 +22,7 @@ class LoanIT extends BankingIT {
                 .andExpect(jsonPath("$.monthlyInstalment").value("10200.66")).andReturn(), "$.id");
         assertThat(balance(asha)).isEqualByComparingTo("1000.00");
         getJson("/api/v1/loans/review?size=100", officer.authorization()).andExpect(status().isOk())
-                .andExpect(jsonPath("$.items[*].id", hasItem(id)));
+                .andExpect(jsonPath("$.items[?(@.id == '" + id + "')].customerName", hasItem("Asha Rao")));
 
         approve(id, officer).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("ACTIVE"))
                 .andExpect(jsonPath("$.schedule.length()").value(3))

@@ -45,6 +45,9 @@ public class LoanService {
                         BigDecimal monthlyInstalment, BigDecimal totalInterest, BigDecimal totalPayable) {
     }
 
+    public record ReviewItem(LoanApplication loan, String customerName) {
+    }
+
     private final LoanApplicationRepository loans;
     private final CustomerDirectory customers;
     private final AccountDirectory accounts;
@@ -112,8 +115,11 @@ public class LoanService {
     }
 
     @Transactional(readOnly = true)
-    public Page<LoanApplication> listForReview(LoanStatus status, int page, int size) {
-        return loans.findByStatusOrderBySubmittedAt(status, PageRequest.of(page, size));
+    public Page<ReviewItem> listForReview(LoanStatus status, int page, int size) {
+        Page<LoanApplication> found = loans.findByStatusOrderBySubmittedAt(status, PageRequest.of(page, size));
+        Map<UUID, String> names = customers.fullNames(
+                found.getContent().stream().map(LoanApplication::getCustomerId).distinct().toList());
+        return found.map(loan -> new ReviewItem(loan, names.get(loan.getCustomerId())));
     }
 
     /** Loan officers see every application. A customer sees only their own. */
