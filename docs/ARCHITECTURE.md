@@ -12,13 +12,18 @@ flowchart LR
         TXN["transaction and ledger (built)"] -->|"AccountDirectory, AccountPostings"| ACC["account (built)"]
         ACC -->|CustomerDirectory| CUST
         TXN -->|CustomerDirectory| CUST
-        LOAN["loan, fraud, notification (Day 3)"]
+        LOAN["loan (built)"] -->|LoanPostings| TXN
+        FRAUD["fraud (built)"] -->|AccountFreezing| ACC
+        FRAUD -->|TransferHistory| TXN
+        NOTE["notification (built)"]
         AI["assistant (Day 4)"]
         ADM["admin and reporting (Day 5)"]
     end
     API --> PG[("PostgreSQL + pgvector")]
-    API -.->|Day 3, cached summaries| REDIS[("Redis")]
-    API -.->|Day 3, events| KAFKA[["Kafka"]]
+    ACC -->|cached summaries| REDIS[("Redis")]
+    API -->|outbox events| KAFKA[["Kafka"]]
+    KAFKA -->|own consumer group| FRAUD
+    KAFKA -->|own consumer group| NOTE
     AI -.->|Day 4| LLM["Ollama locally, or a paid LLM"]
 ```
 
@@ -43,7 +48,10 @@ finedge/
 │       │   │   ├── storage/     uploaded files: local disk now, S3 later
 │       │   │   └── web/ service/ domain/
 │       │   ├── account/         balances and freezing: api/ web/ service/ domain/
-│       │   └── transaction/     transfers, ledger, beneficiaries: web/ service/ domain/
+│       │   ├── transaction/     transfers, ledger, beneficiaries: api/ web/ service/ domain/
+│       │   ├── loan/            applications, EMI, repayments
+│       │   ├── fraud/           rules, alerts, investigations: also messaging/ for Kafka
+│       │   └── notification/    messages made from events
 │       └── resources/
 │           ├── application.yml
 │           └── db/migration/    Flyway SQL
@@ -64,7 +72,9 @@ finedge/
 | springdoc (Swagger) | 2.10.3 | Built on Spring Boot 3.5.16 |
 | PostgreSQL | 16 with pgvector | `pgvector/pgvector:pg16` |
 | Testcontainers | 1.21.4 | Chosen by Spring Boot |
-| Spring Kafka, Kafka client | 3.3.16, 3.9.2 | Day 3, chosen by Spring Boot |
+| Spring Kafka, Kafka client | 3.3.16, 3.9.2 | Chosen by Spring Boot |
+| Kafka server | 3.9.2 | `apache/kafka-native`, a small build for development and testing |
+| Redis | 7.4 | `redis:7.4-alpine` |
 | Spring AI | 1.1.8 | Day 4. The 2.x line needs Spring Boot 4 |
 | React, Vite | 19.3.1, 8.4.6 | Day 4, latest on 27 Dec 2026 |
 
@@ -157,17 +167,60 @@ PostgreSQL enforces the most important rules itself, so a bug in Java cannot bre
 | Debits equal credits in every transaction | Deferred constraint trigger, checked at commit |
 | Ledger history never changes | Trigger that refuses `UPDATE` and `DELETE` |
 | One request creates one transaction | Unique `(initiated_by, idempotency_key)` |
-| One waiting KYC submission per customer | Partial unique index |
+| One waiting KYC submission and one waiting loan application per customer | Partial unique indexes |
+| One fraud alert per transaction | Unique `transaction_id` |
+
+Built on Day 3. `outbox_events` and `processed_events` stand alone on purpose: they carry events, not business data.
+
+```mermaid
+erDiagram
+    customers ||--o{ loan_applications : requests
+    bank_accounts ||--o{ loan_applications : "is paid into"
+    loan_applications ||--o{ loan_repayments : schedules
+    transactions |o--o| loan_repayments : pays
+    transactions ||--o| fraud_alerts : triggers
+    fraud_alerts ||--o| fraud_investigations : "is reviewed in"
+    users ||--o{ notifications : receives
+    loan_applications { uuid id PK
+        varchar loan_type
+        numeric amount
+        numeric annual_rate
+        numeric monthly_instalment
+        varchar status }
+    loan_repayments { uuid id PK
+        uuid loan_id FK
+        int instalment_number
+        date due_date
+        numeric principal
+        numeric interest
+        timestamptz paid_at }
+    fraud_alerts { uuid id PK
+        uuid transaction_id FK
+        int risk_score
+        jsonb reasons
+        varchar status }
+    fraud_investigations { uuid id PK
+        uuid alert_id FK
+        uuid analyst_id FK
+        boolean froze_account
+        varchar notes }
+    notifications { uuid id PK
+        uuid user_id FK
+        varchar title
+        timestamptz read_at }
+    outbox_events { bigint id PK
+        uuid event_id UK
+        varchar topic
+        text payload
+        timestamptz published_at }
+    processed_events { varchar consumer PK
+        uuid event_id PK }
+```
 
 Planned. Each table arrives in its module's own migration, so the details below may still change.
 
 ```mermaid
 erDiagram
-    customers ||--o{ loan_applications : requests
-    loan_applications ||--o{ loan_repayments : schedules
-    transactions ||--o{ fraud_alerts : triggers
-    fraud_alerts ||--o| fraud_investigations : "is reviewed in"
-    users ||--o{ notifications : receives
     users ||--o{ chatbot_conversations : has
     document_chunks { vector embedding }
 ```
@@ -180,7 +233,7 @@ Money columns are `NUMERIC(19,2)` in PostgreSQL and `BigDecimal` in Java. JSON s
 |---|---|---|
 | Two transfers at once | Both read the same balance and the account is overdrawn | **Done:** both account rows are locked in a fixed order, tested with parallel requests |
 | Client retries a transfer | The customer is charged twice | **Done:** idempotency key with a unique constraint |
-| Kafka and the database disagree | Money moves but the event is lost | Save the event in an outbox table in the same transaction, publish afterwards |
+| Kafka and the database disagree | Money moves but the event is lost | **Done:** save the event in an outbox table in the same transaction, publish afterwards |
 | Day 4 holds React **and** AI | Neither gets finished | Core customer pages first, then RAG, then staff pages |
 | Laptop memory | Kafka, PostgreSQL, Redis, a local LLM and Kubernetes together may not fit | Compose for daily work, start Kubernetes only on Day 5 |
 | Changing the embedding model | Vector sizes differ, so stored vectors become useless | Pick one model on Day 4 and record its size |

@@ -1,5 +1,5 @@
 package com.finedge.transaction.domain;
 
 public enum TransactionType {
-    TRANSFER, DEPOSIT
+    TRANSFER, DEPOSIT, LOAN_DISBURSEMENT, LOAN_REPAYMENT
 }

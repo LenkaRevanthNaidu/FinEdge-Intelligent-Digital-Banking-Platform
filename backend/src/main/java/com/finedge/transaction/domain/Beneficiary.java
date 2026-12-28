@@ -48,6 +48,10 @@ public class Beneficiary {
         return accountId;
     }
 
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
     public String getNickname() {
         return nickname;
     }

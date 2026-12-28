@@ -14,7 +14,8 @@ import java.util.List;
 @AnalyzeClasses(packages = "com.finedge", importOptions = ImportOption.DoNotIncludeTests.class)
 class ModuleBoundaryTest {
 
-    private static final List<String> MODULES = List.of("auth", "customer", "account", "transaction");
+    private static final List<String> MODULES = List.of("auth", "customer", "account", "transaction",
+            "loan", "fraud", "notification");
 
     @ArchTest
     static void modulesUseOnlyEachOthersApiPackage(JavaClasses classes) {
@@ -22,7 +23,7 @@ class ModuleBoundaryTest {
             String root = "com.finedge." + module;
             noClasses().that().resideOutsideOfPackage(root + "..")
                     .should().dependOnClassesThat().resideInAnyPackage(root, root + ".config..", root + ".domain..",
-                            root + ".service..", root + ".storage..", root + ".web..")
+                            root + ".messaging..", root + ".service..", root + ".storage..", root + ".web..")
                     .check(classes);
         }
     }

@@ -5,8 +5,13 @@ import com.finedge.account.api.AccountDirectory.AccountRef;
 import com.finedge.account.api.AccountPostings;
 import com.finedge.common.audit.AuditService;
 import com.finedge.common.error.ApiException;
+import com.finedge.common.messaging.EventOutbox;
 import com.finedge.customer.api.CustomerDirectory;
 import com.finedge.customer.api.CustomerDirectory.CustomerSummary;
+import com.finedge.transaction.api.TransactionEvents;
+import com.finedge.transaction.api.TransactionEvents.DepositCompleted;
+import com.finedge.transaction.api.TransactionEvents.TransferCompleted;
+import com.finedge.transaction.domain.Beneficiary;
 import com.finedge.transaction.domain.BeneficiaryRepository;
 import com.finedge.transaction.domain.LedgerEntryRepository;
 import com.finedge.transaction.domain.TransactionType;
@@ -41,12 +46,13 @@ public class MoneyMovementService {
     private final CustomerDirectory customers;
     private final BeneficiaryRepository beneficiaries;
     private final AuditService audit;
+    private final EventOutbox outbox;
     private final TransactionProperties properties;
     private final Clock clock;
 
     MoneyMovementService(LedgerService ledger, LedgerEntryRepository entries, AccountDirectory accounts,
                          AccountPostings postings, CustomerDirectory customers, BeneficiaryRepository beneficiaries,
-                         AuditService audit, TransactionProperties properties, Clock clock) {
+                         AuditService audit, EventOutbox outbox, TransactionProperties properties, Clock clock) {
         this.ledger = ledger;
         this.entries = entries;
         this.accounts = accounts;
@@ -54,11 +60,12 @@ public class MoneyMovementService {
         this.customers = customers;
         this.beneficiaries = beneficiaries;
         this.audit = audit;
+        this.outbox = outbox;
         this.properties = properties;
         this.clock = clock;
     }
 
-    /** One transaction: balances, ledger entries and the audit record are all saved, or none are. */
+    /** One transaction: balances, ledger entries, the audit record and the outgoing event are all saved, or none are. */
     @Transactional
     public TransactionReceipt transfer(UUID userId, String idempotencyKey, TransferCommand command) {
         CustomerSummary sender = customers.findByUserId(userId).orElseThrow(MoneyMovementService::accountNotFound);
@@ -80,13 +87,17 @@ public class MoneyMovementService {
             return earlier.get();
         }
         boolean ownAccount = to.customerId().equals(sender.id());
-        if (!ownAccount && !beneficiaries.existsByCustomerIdAndAccountId(sender.id(), to.id())) {
-            throw beneficiaryRequired();
-        }
+        Instant beneficiaryAddedAt = ownAccount ? null
+                : beneficiaries.findByCustomerIdAndAccountId(sender.id(), to.id()).map(Beneficiary::getCreatedAt)
+                        .orElseThrow(MoneyMovementService::beneficiaryRequired);
         checkLimits(from.id(), command.amount());
 
         TransactionReceipt receipt = ledger.post(movement);
         audit.record(userId, "TRANSFER_COMPLETED", "TRANSACTION", receipt.transactionId(), Map.of());
+        UUID receiverUserId = customers.findById(to.customerId()).orElseThrow().userId();
+        outbox.add(TransactionEvents.TOPIC, from.id(), new TransferCompleted(receipt.transactionId(), userId,
+                sender.id(), from.id(), from.accountNumber(), receiverUserId, to.accountNumber(), receipt.amount(),
+                receipt.balanceAfter(), ownAccount, beneficiaryAddedAt, receipt.createdAt()));
         return receipt;
     }
 
@@ -111,6 +122,9 @@ public class MoneyMovementService {
         }
         TransactionReceipt receipt = ledger.post(movement);
         audit.record(employeeId, "DEPOSIT_COMPLETED", "TRANSACTION", receipt.transactionId(), Map.of());
+        UUID ownerUserId = customers.findById(to.customerId()).orElseThrow().userId();
+        outbox.add(TransactionEvents.TOPIC, to.id(), new DepositCompleted(receipt.transactionId(), ownerUserId,
+                to.accountNumber(), receipt.amount()));
         return receipt;
     }
 

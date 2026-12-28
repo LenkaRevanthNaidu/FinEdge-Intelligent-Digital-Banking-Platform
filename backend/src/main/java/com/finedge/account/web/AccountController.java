@@ -4,6 +4,8 @@ import com.finedge.account.domain.AccountStatus;
 import com.finedge.account.domain.AccountType;
 import com.finedge.account.domain.BankAccount;
 import com.finedge.account.service.AccountService;
+import com.finedge.account.service.AccountSummary;
+import com.finedge.account.service.AccountSummaryService;
 import com.finedge.common.web.CurrentUser;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -45,9 +47,11 @@ class AccountController {
     }
 
     private final AccountService accountService;
+    private final AccountSummaryService summaries;
 
-    AccountController(AccountService accountService) {
+    AccountController(AccountService accountService, AccountSummaryService summaries) {
         this.accountService = accountService;
+        this.summaries = summaries;
     }
 
     @PostMapping("/accounts")
@@ -61,6 +65,13 @@ class AccountController {
     @PreAuthorize("hasAuthority('ACCOUNT_READ_OWN')")
     List<AccountResponse> mine(Authentication authentication) {
         return accountService.listOwn(CurrentUser.id(authentication)).stream().map(AccountResponse::from).toList();
+    }
+
+    /** For the dashboard. It may come from the cache, so nothing that moves money may rely on it. */
+    @GetMapping("/accounts/summary")
+    @PreAuthorize("hasAuthority('ACCOUNT_READ_OWN')")
+    AccountSummary summary(Authentication authentication) {
+        return summaries.forUser(CurrentUser.id(authentication));
     }
 
     @GetMapping("/accounts/{id}")
