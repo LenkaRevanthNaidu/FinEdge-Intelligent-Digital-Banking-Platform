@@ -14,6 +14,8 @@ public interface PaymentOrderRepository extends JpaRepository<PaymentOrder, UUID
 
     Optional<PaymentOrder> findByIdAndCustomerId(UUID id, UUID customerId);
 
+    Optional<PaymentOrder> findByLoanIdAndInstalmentNumber(UUID loanId, int instalmentNumber);
+
     /** The browser and the webhook can report one payment at the same moment. The second waits here. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from PaymentOrder o where o.razorpayOrderId = :razorpayOrderId")

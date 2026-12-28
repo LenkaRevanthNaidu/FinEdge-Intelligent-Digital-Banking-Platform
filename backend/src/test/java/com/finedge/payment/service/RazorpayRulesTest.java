@@ -38,11 +38,12 @@ class RazorpayRulesTest {
 
     @Test
     void rupeesBecomeWholePaise() {
-        assertThat(TopUpService.toPaise(new BigDecimal("1500.50"))).isEqualTo(150050);
-        assertThatThrownBy(() -> TopUpService.toPaise(new BigDecimal("1.001"))).isInstanceOf(ArithmeticException.class);
+        assertThat(SettlementService.toPaise(new BigDecimal("1500.50"))).isEqualTo(150050);
+        assertThatThrownBy(() -> SettlementService.toPaise(new BigDecimal("1.001"))).isInstanceOf(ArithmeticException.class);
     }
 
     private static RazorpayProperties keys(String id, String secret) {
-        return new RazorpayProperties(id, secret, "", URI.create("http://localhost"), BigDecimal.ONE, BigDecimal.TEN);
+        return new RazorpayProperties(id, secret, "", URI.create("http://localhost"), BigDecimal.ONE, BigDecimal.TEN,
+                BigDecimal.TEN);
     }
 }

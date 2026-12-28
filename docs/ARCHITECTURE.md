@@ -14,6 +14,7 @@ flowchart LR
         TXN -->|CustomerDirectory| CUST
         LOAN["loan (built)"] -->|LoanPostings| TXN
         PAY["payment (built)"] -->|TopUpPostings| TXN
+        PAY -->|LoanInstalments| LOAN
         FRAUD["fraud (built)"] -->|AccountFreezing| ACC
         FRAUD -->|TransferHistory| TXN
         NOTE["notification (built)"]
@@ -50,7 +51,7 @@ finedge/
 │       │   │   └── web/ service/ domain/
 │       │   ├── account/         balances and freezing: api/ web/ service/ domain/
 │       │   ├── transaction/     transfers, ledger, beneficiaries: api/ web/ service/ domain/
-│       │   ├── payment/         adding money with Razorpay test mode
+│       │   ├── payment/         adding money and paying instalments with Razorpay test mode
 │       │   ├── loan/            applications, EMI, repayments
 │       │   ├── fraud/           rules, alerts, investigations: also messaging/ for Kafka
 │       │   └── notification/    messages made from events

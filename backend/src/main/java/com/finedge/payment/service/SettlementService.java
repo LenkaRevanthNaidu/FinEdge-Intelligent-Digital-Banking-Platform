@@ -3,8 +3,10 @@ package com.finedge.payment.service;
 import com.finedge.common.audit.AuditService;
 import com.finedge.common.error.ApiException;
 import com.finedge.customer.api.CustomerDirectory;
+import com.finedge.loan.api.LoanInstalments;
 import com.finedge.payment.domain.PaymentOrder;
 import com.finedge.payment.domain.PaymentOrderRepository;
+import com.finedge.payment.domain.PaymentOutcome;
 import com.finedge.transaction.api.TopUpPostings;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -15,27 +17,29 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** The database half of a top-up. It never calls Razorpay, so its transactions stay short. */
+/** The database half of a payment. It never calls Razorpay, so its transactions stay short. */
 @Service
-class TopUpService {
+class SettlementService {
 
     private final PaymentOrderRepository orders;
     private final CustomerDirectory customers;
     private final TopUpPostings postings;
+    private final LoanInstalments instalments;
     private final AuditService audit;
     private final Clock clock;
 
-    TopUpService(PaymentOrderRepository orders, CustomerDirectory customers, TopUpPostings postings,
-                 AuditService audit, Clock clock) {
+    SettlementService(PaymentOrderRepository orders, CustomerDirectory customers, TopUpPostings postings,
+                      LoanInstalments instalments, AuditService audit, Clock clock) {
         this.orders = orders;
         this.customers = customers;
         this.postings = postings;
+        this.instalments = instalments;
         this.audit = audit;
         this.clock = clock;
     }
 
     /**
-     * Adds the money once, however often and from wherever the same payment is reported. Empty when the
+     * Uses the money once, however often and from wherever the same payment is reported. Empty when the
      * order is not ours. The payment must come from Razorpay itself, never from the browser.
      */
     @Transactional
@@ -47,12 +51,20 @@ class TopUpService {
         PaymentOrder order = found.get();
         if (payment.amount() != toPaise(order.getAmount()) || !RazorpayClient.CURRENCY.equals(payment.currency())) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "PAYMENT_AMOUNT_MISMATCH",
-                    "The paid amount is not the ordered amount, so no money was added.");
+                    "The paid amount is not the ordered amount, so it was not used.");
         }
         UUID userId = customers.findById(order.getCustomerId()).orElseThrow().userId();
-        UUID transactionId = postings.receive(order.getId(), userId, order.getAccountId(), order.getAmount());
-        order.markPaid(payment.id(), transactionId, clock.instant());
-        audit.record(userId, "TOP_UP_COMPLETED", "PAYMENT_ORDER", order.getId(), Map.of());
+        Optional<UUID> instalmentPaid = order.isForInstalment()
+                ? instalments.payOnline(userId, order.getLoanId(), order.getInstalmentNumber()) : Optional.empty();
+        if (instalmentPaid.isPresent()) {
+            order.markPaid(payment.id(), instalmentPaid.get(), PaymentOutcome.INSTALMENT_PAID, clock.instant());
+        } else {
+            // Adding money, or an instalment that was paid from an account while Razorpay's window was open.
+            // The customer has paid Razorpay, so the money must not disappear: it goes to their account.
+            UUID transactionId = postings.receive(order.getId(), userId, order.getAccountId(), order.getAmount());
+            order.markPaid(payment.id(), transactionId, PaymentOutcome.ACCOUNT_CREDITED, clock.instant());
+            audit.record(userId, "TOP_UP_COMPLETED", "PAYMENT_ORDER", order.getId(), Map.of());
+        }
         return found;
     }
 

@@ -43,7 +43,7 @@ npm run dev
 
 Open <http://localhost:5173>. The administrator's login is in your `.env` file. See [a first tour](#a-first-tour).
 
-**Add money** needs free Razorpay test keys in `.env`. Without them the rest of the bank works. The [payments lesson](docs/PAYMENTS-LESSON.md) shows how to get them. Live keys are refused.
+**Add money** and paying a loan instalment with Razorpay need free Razorpay test keys in `.env`. Without them the rest of the bank works. The [payments lesson](docs/PAYMENTS-LESSON.md) shows how to get them. Live keys are refused.
 
 **Short of memory?** `docker compose up -d --wait postgres` is enough. Without Kafka, events wait in the database, so fraud alerts and notifications arrive once Kafka runs. Without Redis, summaries come from the database.
 
@@ -73,10 +73,10 @@ Open <http://localhost:8080/swagger-ui.html>.
 ```bash
 cd backend
 ./mvnw test      # 26 fast tests, no Docker needed
-./mvnw verify    # also 81 integration tests against a real PostgreSQL, Kafka and Redis, needs Docker
+./mvnw verify    # also 88 integration tests against a real PostgreSQL, Kafka and Redis, needs Docker
 
 cd ../frontend
-npm test         # 23 tests, no backend needed
+npm test         # 26 tests, no backend needed
 npm run lint
 ```
 
@@ -132,6 +132,7 @@ npx newman run docs/postman/FinEdge.postman_collection.json --working-dir docs/p
 | `GET /fraud/alerts?status=`, `GET /fraud/alerts/{id}`, `POST .../investigate`, `.../freeze-account`, `.../close` | Fraud analyst |
 | `GET /notifications`, `GET /notifications/unread-count`, `POST /notifications/{id}/read` | Any logged-in user, own only |
 | `GET /payments/settings`, `GET`, `POST /payments/orders`, `POST /payments/orders/{id}/confirm`, `.../check` | Customer, own only |
+| `POST /payments/loan-instalments` | Customer, for own loans |
 | `POST /payments/razorpay/webhook` | Razorpay, proven by its signature |
 | `GET /reports/reconciliation` | Admin |
 | `GET /admin/users`, `POST /admin/users`, `PUT /admin/users/{id}/status` | Admin |

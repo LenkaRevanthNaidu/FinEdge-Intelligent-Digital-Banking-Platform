@@ -1,4 +1,4 @@
-# Payments lesson: "Add money" with Razorpay test mode
+# Payments lesson: "Add money" and loan instalments with Razorpay test mode
 
 Written for someone who knows Laravel. Backend paths are under `backend/src/main/java/com/finedge/`.
 
@@ -38,7 +38,7 @@ AddMoneyPage            amount, "Continue to Razorpay"
   → POST /payments/orders/{id}/confirm
       1. RazorpaySignature          is the proof real?
       2. RazorpayClient             was the money collected, and how much?
-      3. TopUpService.complete      lock the order, write the ledger, set PAID
+      3. SettlementService.complete      lock the order, write the ledger, set PAID
   ← receipt
 ```
 
@@ -77,17 +77,34 @@ We use the order id **from our database**, not the one the browser sent. Otherwi
 
 ## 7. Why two services?
 
-`PaymentService` calls Razorpay and has **no** `@Transactional`. `TopUpService` changes the database and never calls Razorpay. A transaction holds a database connection. If it waited for Razorpay, a slow day there could use up all our connections and stop every transfer.
+`PaymentService` calls Razorpay and has **no** `@Transactional`. `SettlementService` changes the database and never calls Razorpay. A transaction holds a database connection. If it waited for Razorpay, a slow day there could use up all our connections and stop every transfer.
 
-## 8. Testing and debugging
+## 8. Paying a loan instalment
+
+On the loan page, **Pay** now offers two ways: from a FinEdge account, or **Pay with Razorpay**. The second reuses everything above. Only three things differ:
+
+| | Add money | Loan instalment |
+|---|---|---|
+| Who decides the amount | The customer, within limits | The loan. The browser sends only the loan id and instalment number |
+| Ledger | Razorpay account → customer's account | Razorpay account → loan account. The customer's balance does not change |
+| Orders | A new one each time | One for each instalment, used again after an unfinished attempt |
+
+**The hard case.** Asha opens Razorpay's window. In another tab she pays the same instalment from her account. Then she also pays in Razorpay's window. The instalment must not be paid twice, but her second payment was really collected. So the money goes to her account, and she is told so. `outcome` on the payment order remembers which it was: `INSTALMENT_PAID` or `ACCOUNT_CREDITED`.
+
+**Who may call whom.** `payment` calls `loan` through the interface `LoanInstalments`, and `loan` does not know that Razorpay exists. Another payment company would change nothing there.
+
+**In the browser.** A modal `<dialog>` lies above everything else on the page, and nothing behind it can be clicked. Razorpay's window would be stuck behind ours, so the loan page closes its dialog first.
+
+## 9. Testing and debugging
 
 - `RazorpayRulesTest`: live keys refused, signature compared with one made by OpenSSL, rupees to paise.
 - `PaymentIT`: forged proof, wrong amount, outage, frozen account, someone else's order, eight reports at once.
+- `LoanPaymentIT`: both ways at once, a late payment, someone else's loan, instalments out of order.
 - "Razorpay did not answer as expected": read the backend log. `401` means wrong keys.
 - "Not set up yet": the keys are missing in `.env`, or the backend was not restarted.
 - "You do not have permission": log out and in again.
 
-## 9. Interview questions
+## 10. Interview questions
 
 **Why create the order on the server?**
 The amount is then fixed by the backend. If the browser set it, a customer could change ₹5,000 to ₹5.
@@ -112,3 +129,9 @@ A second order moves no money. Only a payment does, and each payment counts once
 
 **Are you storing card data?**
 No. Cards are typed in Razorpay's window. FinEdge stores only Razorpay's order and payment ids.
+
+**A customer pays one instalment twice in two ways. What happens?**
+Both take a lock on the loan row, so one comes first. The second sees that the instalment is paid. From an account, nothing is charged. From Razorpay, the money was already collected, so it is added to the customer's account.
+
+**Why not refund it through Razorpay?**
+A refund is a second remote call that can fail and needs its own retries. Crediting the account happens in the same database transaction. A real bank might offer both.

@@ -10,6 +10,7 @@ import com.finedge.loan.api.LoanEvents;
 import com.finedge.loan.api.LoanEvents.LoanApproved;
 import com.finedge.loan.api.LoanEvents.LoanInstalmentPaid;
 import com.finedge.loan.api.LoanEvents.LoanRejected;
+import com.finedge.loan.api.LoanInstalments;
 import com.finedge.loan.domain.EmiCalculator;
 import com.finedge.loan.domain.EmiCalculator.Instalment;
 import com.finedge.loan.domain.LoanApplication;
@@ -32,10 +33,11 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-public class LoanService {
+public class LoanService implements LoanInstalments {
 
     public record ApplyCommand(LoanType type, BigDecimal amount, int termMonths, BigDecimal monthlyIncome,
                                UUID accountId) {
@@ -168,11 +170,41 @@ public class LoanService {
         accounts.findOwnedBy(fromAccountId, customer.id()).orElseThrow(() ->
                 new ApiException(HttpStatus.NOT_FOUND, "ACCOUNT_NOT_FOUND", "Account not found."));
         UUID transactionId = postings.collect(loanId, number, userId, fromAccountId, instalment.getAmount());
-        loan.recordPayment(instalment, transactionId, clock.instant());
-        audit.record(userId, "LOAN_INSTALMENT_PAID", "LOAN", loanId, Map.of("instalment", number));
-        outbox.add(LoanEvents.TOPIC, loanId, new LoanInstalmentPaid(loanId, userId, number, loan.getTermMonths(),
-                instalment.getAmount(), loan.getStatus() == LoanStatus.CLOSED));
+        recordPayment(userId, loan, instalment, transactionId);
         return view(loan);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public InstalmentDue due(UUID userId, UUID loanId, int number) {
+        LoanApplication loan = loans.findById(loanId)
+                .filter(found -> found.getCustomerId().equals(customer(userId).id())).orElseThrow(LoanService::notFound);
+        LoanRepayment instalment = loan.instalmentToPay(number);
+        if (instalment.isPaid()) {
+            throw new ApiException(HttpStatus.CONFLICT, "INSTALMENT_ALREADY_PAID", "This instalment is already paid.");
+        }
+        return new InstalmentDue(instalment.getAmount(), loan.getAccountId());
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<UUID> payOnline(UUID userId, UUID loanId, int number) {
+        LoanApplication loan = loans.lockOwn(loanId, customer(userId).id()).orElseThrow(LoanService::notFound);
+        LoanRepayment instalment = loan.instalmentToPay(number);
+        if (instalment.isPaid()) {
+            return Optional.empty();
+        }
+        UUID transactionId = postings.collectOnline(loanId, number, userId, instalment.getAmount());
+        recordPayment(userId, loan, instalment, transactionId);
+        return Optional.of(transactionId);
+    }
+
+    private void recordPayment(UUID userId, LoanApplication loan, LoanRepayment instalment, UUID transactionId) {
+        int number = instalment.getInstalmentNumber();
+        loan.recordPayment(instalment, transactionId, clock.instant());
+        audit.record(userId, "LOAN_INSTALMENT_PAID", "LOAN", loan.getId(), Map.of("instalment", number));
+        outbox.add(LoanEvents.TOPIC, loan.getId(), new LoanInstalmentPaid(loan.getId(), userId, number,
+                loan.getTermMonths(), instalment.getAmount(), loan.getStatus() == LoanStatus.CLOSED));
     }
 
     private Product productFor(LoanType type, BigDecimal amount, int termMonths) {

@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router'
 import { post } from '../../api/client.js'
 import { Badge, Button, Card, Details, Empty, ErrorNote, Field, Loaded, Note, PageHeader, Table } from '../../components/ui.jsx'
 import { AMOUNT_HINT, accountNumber, dateTime, isAmount, label, money } from '../../lib/format.js'
-import { openCheckout } from '../../lib/razorpay.js'
+import { payOnline } from '../../lib/onlinePayment.js'
 import { useAction } from '../../lib/useAction.js'
 import { useApi } from '../../lib/useApi.js'
 import { useForm } from '../../lib/useForm.js'
@@ -58,12 +58,8 @@ function AddMoneyForm({ accounts, rules, onPaid, onUnpaid }) {
   const [amountError, setAmountError] = useState(null)
   const [notice, setNotice] = useState(null)
   const pay = useAction(async (amount) => {
-    const checkout = await post('/payments/orders', { accountId: values.account, amount })
-    const proof = await openCheckout(checkout)
-    const path = `/payments/orders/${checkout.paymentOrderId}`
     try {
-      // A closed window does not prove that nothing was paid, so the backend asks Razorpay.
-      const payment = proof ? await post(`${path}/confirm`, proof) : await post(`${path}/check`)
+      const payment = await payOnline('/payments/orders', { accountId: values.account, amount })
       if (payment.status === 'PAID') onPaid(payment)
       else {
         setNotice('The payment was not finished, so no money was added.')
@@ -71,7 +67,7 @@ function AddMoneyForm({ accounts, rules, onPaid, onUnpaid }) {
       }
     } catch (error) {
       onUnpaid()
-      if (proof) setNotice('If you paid, do not pay again. Use “Check payment” in the list below.')
+      if (error.mayBePaid) setNotice('If you paid, do not pay again. Use “Check payment” in the list below.')
       throw error
     }
   })
@@ -109,9 +105,26 @@ function AddMoneyForm({ accounts, rules, onPaid, onUnpaid }) {
 }
 
 function Receipt({ payment, accounts, onAgain }) {
+  if (payment.outcome === 'INSTALMENT_PAID') {
+    return (
+      <Card title="Instalment paid" className="narrow stack">
+        <div className="stat-value">{money(payment.amount)}</div>
+        <Details items={[
+          ['For', purpose(payment)],
+          ['Date', dateTime(payment.paidAt)],
+          ['Reference', payment.transactionId],
+        ]} />
+        <div className="actions">
+          <Link className="button" to={`/loans/${payment.loanId}`}>Open the loan</Link>
+          <Button variant="secondary" onClick={onAgain}>Add money</Button>
+        </div>
+      </Card>
+    )
+  }
   const account = accounts.find((item) => item.id === payment.accountId)
   return (
     <Card title="Money added" className="narrow stack">
+      {payment.loanId && <Note>{purpose(payment)} was already paid, so this money went to your account.</Note>}
       <div className="stat-value">{money(payment.amount)}</div>
       <Details items={[
         ['To', `${label(account?.type)}, ${accountNumber(account?.accountNumber)}`],
@@ -126,6 +139,8 @@ function Receipt({ payment, accounts, onAgain }) {
   )
 }
 
+const purpose = (payment) => (payment.loanId ? `Loan instalment ${payment.instalmentNumber}` : 'Add money')
+
 /** Where a customer finds a payment again after closing the browser too early. */
 function Recent({ payments, canCheck, onPaid }) {
   const [unpaid, setUnpaid] = useState(null)
@@ -133,7 +148,7 @@ function Recent({ payments, canCheck, onPaid }) {
     setUnpaid(null)
     const payment = await post(`/payments/orders/${id}/check`)
     if (payment.status === 'PAID') onPaid(payment)
-    else setUnpaid('Razorpay has not received this payment, so no money was added.')
+    else setUnpaid('Razorpay has not received this payment.')
   })
   return (
     <Card title="Recent payments">
@@ -143,6 +158,7 @@ function Recent({ payments, canCheck, onPaid }) {
         caption="Recent payments" rows={payments}
         columns={[
           { title: 'Date', cell: (payment) => dateTime(payment.createdAt) },
+          { title: 'For', cell: purpose },
           { title: 'Amount', align: 'end', cell: (payment) => money(payment.amount) },
           { title: 'Status', cell: (payment) => <Badge code={payment.status} /> },
           {
