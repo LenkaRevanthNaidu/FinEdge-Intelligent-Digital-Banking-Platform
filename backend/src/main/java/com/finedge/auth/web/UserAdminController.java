@@ -4,6 +4,7 @@ import com.finedge.auth.domain.RoleName;
 import com.finedge.auth.domain.UserStatus;
 import com.finedge.auth.service.UserAdminService;
 import com.finedge.auth.service.UserView;
+import com.finedge.common.web.CurrentUser;
 import com.finedge.common.web.PageResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
@@ -56,7 +57,7 @@ class UserAdminController {
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('USER_MANAGE')")
     UserView createStaff(@Valid @RequestBody CreateStaffRequest request, Authentication authentication) {
-        return userAdminService.createStaff(adminId(authentication), request.email(), request.password(),
+        return userAdminService.createStaff(CurrentUser.id(authentication), request.email(), request.password(),
                 request.role());
     }
 
@@ -64,10 +65,6 @@ class UserAdminController {
     @PreAuthorize("hasAuthority('USER_MANAGE')")
     UserView changeStatus(@PathVariable UUID id, @Valid @RequestBody ChangeStatusRequest request,
                           Authentication authentication) {
-        return userAdminService.changeStatus(adminId(authentication), id, request.status());
-    }
-
-    private static UUID adminId(Authentication authentication) {
-        return UUID.fromString(authentication.getName());
+        return userAdminService.changeStatus(CurrentUser.id(authentication), id, request.status());
     }
 }

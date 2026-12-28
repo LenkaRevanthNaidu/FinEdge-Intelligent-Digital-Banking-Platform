@@ -1,0 +1,24 @@
+package com.finedge.account.api;
+
+import java.util.Collection;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+/** Finding accounts. Balances are left out on purpose: lock first, through AccountPostings. */
+public interface AccountDirectory {
+
+    record AccountRef(UUID id, String accountNumber, UUID customerId) {
+    }
+
+    Optional<AccountRef> findOwnedBy(UUID accountId, UUID customerId);
+
+    /** Customer accounts only. The bank's internal accounts are never found by number. */
+    Optional<AccountRef> findByNumber(String accountNumber);
+
+    /** An account the user may look at, as its owner or as the employee assigned to the owner. */
+    Optional<AccountRef> findVisibleTo(UUID accountId, UUID userId);
+
+    /** Account numbers by account id. */
+    Map<UUID, String> accountNumbers(Collection<UUID> accountIds);
+}

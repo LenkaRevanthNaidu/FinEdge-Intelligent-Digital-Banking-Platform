@@ -11,12 +11,12 @@
 - [x] 29 automated tests, Swagger UI
 
 ## Day 2 – Core banking (most important day)
-- [ ] KYC submission, document upload, employee assignment and review
-- [ ] Savings and current accounts, freeze and unfreeze
-- [ ] Beneficiaries
-- [ ] Transfers: limits, idempotency key, row locks, balanced ledger entries
-- [ ] Concurrency tests that prove money is never created or lost
-- [ ] Transaction history, reconciliation check, Postman collection
+- [x] KYC submission, document upload, employee assignment and review
+- [x] Savings and current accounts, freeze and unfreeze
+- [x] Beneficiaries, simulated cash deposits
+- [x] Transfers: limits, idempotency key, row locks, balanced ledger entries
+- [x] Concurrency tests that prove money is never created or lost
+- [x] Transaction history, reconciliation check, Postman collection
 
 ## Day 3 – Loans and events
 - [ ] Loan application, eligibility, EMI, approval, repayment schedule
@@ -40,8 +40,12 @@
 ## Cut first if time runs out
 Charts, role-editing screens, live customer data in the chatbot, SNS/SQS code. **Never cut:** ledger correctness, permission checks, transfer tests.
 
-## Known gaps after Day 1
-- Permissions for later modules are stored, but only `USER_READ`, `USER_MANAGE` and `CUSTOMER_READ_ALL` guard endpoints so far.
+## Known gaps after Day 2
+- Loan, fraud, chat and audit-reading permissions are stored, but their endpoints do not exist yet.
 - An access token keeps working for up to 10 minutes after logout or after an account is disabled.
 - Registration says when an email is taken. A production bank would confirm by email instead.
 - There is no per-IP rate limit, password reset or email verification.
+- KYC identity numbers and files are stored unencrypted, and files are not scanned for viruses. Use invented data only.
+- Fraud analysts cannot freeze accounts yet. That comes with fraud alerts on Day 3.
+- Transfers have no reversal, and accounts cannot be closed.
+- Every cash deposit locks the one cash account, so deposits run one at a time. That is fine here, but a busy bank would use many.

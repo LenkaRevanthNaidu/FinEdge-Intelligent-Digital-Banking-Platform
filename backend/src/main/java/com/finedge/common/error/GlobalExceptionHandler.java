@@ -3,7 +3,7 @@ package com.finedge.common.error;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -36,8 +36,9 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "You do not have permission to do this.");
     }
 
-    @ExceptionHandler(OptimisticLockingFailureException.class)
-    ProblemDetail handleConcurrentUpdate(OptimisticLockingFailureException ex) {
+    /** A stale @Version, a lock timeout or a deadlock. Nothing was saved, so trying again is safe. */
+    @ExceptionHandler(ConcurrencyFailureException.class)
+    ProblemDetail handleConcurrentUpdate(ConcurrencyFailureException ex) {
         return problem(HttpStatus.CONFLICT, "CONCURRENT_UPDATE",
                 "This record was changed by someone else. Reload it and try again.");
     }

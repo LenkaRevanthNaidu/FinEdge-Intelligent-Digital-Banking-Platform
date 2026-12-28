@@ -117,10 +117,6 @@ class RbacIT extends AbstractIT {
         setStatus(adminId, "DISABLED").andExpect(status().isConflict());
     }
 
-    private String admin() throws Exception {
-        return bearer(accessToken(ADMIN_EMAIL));
-    }
-
     private ResultActions createStaff(String authorization, String email, String role) throws Exception {
         return mvc.perform(post(USERS).header("Authorization", authorization).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"%s\",\"password\":\"%s\",\"role\":\"%s\"}".formatted(email, PASSWORD, role)));
