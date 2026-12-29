@@ -20,7 +20,9 @@ flowchart LR
         FRAUD["fraud (built)"] -->|AccountFreezing| ACC
         FRAUD -->|TransferHistory| TXN
         NOTE["notification (built)"]
-        AI["assistant (built)"]
+        AI["assistant (built)"] -->|"OwnAccounts, read only"| ACC
+        AI -->|"OwnTransactions, read only"| TXN
+        AI -->|"OwnLoans, read only"| LOAN
         ADM["admin and reporting (Day 5)"]
     end
     API --> PG[("PostgreSQL + pgvector")]
