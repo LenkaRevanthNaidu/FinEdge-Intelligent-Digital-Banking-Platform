@@ -3,21 +3,25 @@ package com.finedge.assistant;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.finedge.AbstractIT;
+import com.finedge.BankingIT;
 import com.jayway.jsonpath.JsonPath;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
-class AssistantIT extends AbstractIT {
+class AssistantIT extends BankingIT {
 
     private static final String CONVERSATIONS = "/api/v1/assistant/conversations";
 
@@ -36,9 +40,64 @@ class AssistantIT extends AbstractIT {
                 .andExpect(jsonPath("$.sources", hasSize(1)))
                 .andExpect(jsonPath("$.sources[0].section").value("Late payment and late fee"))
                 .andExpect(jsonPath("$.sources[0].text", containsString("2% of the instalment")));
-        // The LLM got the rules and the passages, and no tool that could do anything.
-        assertThat(LLM.lastRequest()).contains("Use only the numbered passages", "[1] Loans and EMI")
-                .doesNotContain("\"tools\"");
+        assertThat(LLM.lastRequest()).contains("use only the numbered passages", "[1] Loans and EMI");
+    }
+
+    /** A new tool must be added here on purpose, after asking: does it only read, and only the customer's own data? */
+    @Test
+    void theLlmGetsOnlyTheThreeReadOnlyToolsAndCannotNameACustomer() throws Exception {
+        ask(newCustomer(), null, "What is the late fee?");
+        List<String> tools = JsonPath.read(LLM.lastRequest(), "$.tools[*].function.name");
+        assertThat(tools).containsExactlyInAnyOrder("my_balance", "my_latest_transactions", "my_next_emi");
+        List<Map<String, Object>> parameters =
+                JsonPath.read(LLM.lastRequest(), "$.tools[*].function.parameters.properties");
+        assertThat(parameters).allMatch(Map::isEmpty);
+    }
+
+    @Test
+    void showsOnlyTheOwnBalanceAndNeverSendsItToTheLlm() throws Exception {
+        Holder asha = holder("123456.50");
+        Holder ravi = holder("987654.00");
+        LLM.tools = List.of("my_balance", "my_latest_transactions");
+        MvcResult shown = ask(asha.authorization(), null, "What is my balance, Ravi has " + ravi.accountNumber() + "?")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.kind").value("ACCOUNT_DATA"))
+                .andExpect(jsonPath("$.sources", hasSize(0)))
+                .andExpect(jsonPath("$.answer", startsWith("Savings account ending "
+                        + asha.accountNumber().substring(8) + ": ₹1,23,456.50\nSavings account")))
+                .andExpect(jsonPath("$.answer", containsString("+₹1,23,456.50, deposit")))
+                .andExpect(jsonPath("$.answer", not(containsString("9,87,654")))).andReturn();
+        assertThat(LLM.requests).hasSize(1);   // the result did not go back
+
+        // The chat history of the next question does not contain it either.
+        LLM.tools = List.of();
+        ask(asha.authorization(), read(shown, "$.conversationId"), "What is the late fee?")
+                .andExpect(jsonPath("$.kind").value("ANSWERED"));
+        assertThat(LLM.lastRequest()).contains("What is my balance", "showed the customer their own data");
+        assertThat(LLM.requests).noneMatch(request -> request.contains("23,456") || request.contains("123456")
+                || request.contains(asha.accountNumber().substring(8)));
+    }
+
+    @Test
+    void showsTheNextEmiOfTheOwnLoan() throws Exception {
+        Holder asha = holder("0");
+        LLM.tools = List.of("my_next_emi");
+        ask(asha.authorization(), null, "When is my next EMI?")
+                .andExpect(jsonPath("$.answer").value("You have no running loan."));
+        String loan = read(postJson("/api/v1/loans", asha.authorization(), """
+                {"accountId":"%s","type":"PERSONAL","amount":"120000.00","termMonths":12,"monthlyIncome":"60000.00"}"""
+                .formatted(asha.accountId())).andExpect(status().isCreated()).andReturn(), "$.id");
+        postJson("/api/v1/loans/" + loan + "/approve", newStaff("LOAN_OFFICER").authorization(), "")
+                .andExpect(status().isOk());
+        ask(asha.authorization(), null, "When is my next EMI?")
+                .andExpect(jsonPath("$.answer", matchesPattern("Personal loan: ₹10,661\\.85 due on \\d+ \\w+ \\d{4}")));
+    }
+
+    @Test
+    void anUnknownToolIsNotRun() throws Exception {
+        LLM.tools = List.of("transfer_money");
+        ask(newCustomer(), null, "What is the late fee?").andExpect(jsonPath("$.kind").value("PASSAGES"));
+        assertThat(LLM.requests).hasSize(1);
     }
 
     @Test
@@ -100,10 +159,10 @@ class AssistantIT extends AbstractIT {
     }
 
     @Test
-    void doesNotAskTheLlmAboutOtherTopics() throws Exception {
+    void neverShowsWhatTheLlmWritesWithoutAPolicy() throws Exception {
+        LLM.answer = "Take rice and spices [1].";
         ask(newCustomer(), null, "Give me a recipe for biryani").andExpect(jsonPath("$.kind").value("NOT_FOUND"))
                 .andExpect(jsonPath("$.sources", hasSize(0)));
-        assertThat(LLM.requests).isEmpty();
     }
 
     @Test

@@ -2,7 +2,7 @@
 
 A portfolio **simulation** of a digital bank. It never touches real money or real banking systems.
 
-**Status: Days 1 to 4 of 5 are done.** Login, roles, KYC review, accounts, transfers, the double-entry ledger, loans, fraud alerts, Kafka notifications and the Redis cache work, and each has its pages. An AI assistant answers questions about the bank's rules and names its sources. See the [checklist](docs/CHECKLIST.md).
+**Status: Days 1 to 4 of 5 are done.** Login, roles, KYC review, accounts, transfers, the double-entry ledger, loans, fraud alerts, Kafka notifications and the Redis cache work, and each has its pages. An AI assistant in a chat window answers questions about the bank's rules, names its sources, and shows customers their own balance, latest transactions and next EMI. See the [checklist](docs/CHECKLIST.md).
 
 - [Code map: which class does what](docs/CODE-MAP.md)
 - [Architecture, versions, database, risks and AWS costs](docs/ARCHITECTURE.md)
@@ -13,7 +13,7 @@ A portfolio **simulation** of a digital bank. It never touches real money or rea
 - [Daily bank job lesson: interest, overdue loans and late fees](docs/DAY-END-LESSON.md)
 - [Reversal lesson: undoing a wrong or stolen transfer](docs/REVERSALS-LESSON.md)
 - [One-time code lesson: a check before risky transfers](docs/OTP-LESSON.md)
-- [AI assistant lesson: RAG, embeddings and Spring AI](docs/ASSISTANT-LESSON.md)
+- [AI assistant lesson: RAG, tool calling and Spring AI](docs/ASSISTANT-LESSON.md)
 
 ## What you need
 
@@ -49,7 +49,7 @@ Open <http://localhost:5173>. The administrator's login is in your `.env` file. 
 
 **Add money** and paying a loan instalment with Razorpay need free Razorpay test keys in `.env`. Without them the rest of the bank works. The [payments lesson](docs/PAYMENTS-LESSON.md) shows how to get them. Live keys are refused.
 
-**The AI assistant** writes its answers with a free Groq key in `.env`. Without one it shows the matching policy text. The [assistant lesson](docs/ASSISTANT-LESSON.md) shows how to get the key.
+**The AI assistant** writes its answers with a free Groq key in `.env`. Without one it only shows the matching policy text. The [assistant lesson](docs/ASSISTANT-LESSON.md) shows how to get the key.
 
 **Short of memory?** `docker compose up -d --wait postgres` is enough. Without Kafka, events wait in the database, so fraud alerts and notifications arrive once Kafka runs. Without Redis, summaries come from the database.
 
@@ -78,12 +78,19 @@ Open <http://localhost:8080/swagger-ui.html>.
 
 ```bash
 cd backend
-./mvnw test      # 43 fast tests, no Docker needed
-./mvnw verify    # also 137 integration tests against a real PostgreSQL, Kafka and Redis, needs Docker
+./mvnw test      # 46 fast tests, no Docker needed
+./mvnw verify    # also 142 integration tests against a real PostgreSQL, Kafka and Redis, needs Docker
 
 cd ../frontend
-npm test         # 35 tests, no backend needed
+npm test         # 44 tests, no backend needed
 npm run lint
+```
+
+How good are the assistant's answers? This asks 20 questions with known answers and writes a score to `backend/target/ai-quality.md`. It needs the key in `.env` and Docker, takes about 4 minutes and uses 20 of the day's free requests:
+
+```bash
+cd backend
+./mvnw verify "-Dtest=QualityCaseTest" "-Dit.test=AnswerQualityIT" "-Dai.quality=true"
 ```
 
 ## Try the whole bank in Postman

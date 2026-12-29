@@ -23,6 +23,7 @@ function loadScript() {
  */
 export async function openCheckout(checkout) {
   await loadScript()
+  document.body.classList.add('paying') // hides the chat button, so that it never covers the payment
   return new Promise((resolve) => {
     new window.Razorpay({
       key: checkout.keyId,
@@ -38,5 +39,5 @@ export async function openCheckout(checkout) {
       }),
       modal: { ondismiss: () => resolve(null) },
     }).open()
-  })
+  }).finally(() => document.body.classList.remove('paying'))
 }

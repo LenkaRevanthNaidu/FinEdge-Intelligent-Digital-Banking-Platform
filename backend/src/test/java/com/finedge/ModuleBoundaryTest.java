@@ -1,5 +1,8 @@
 package com.finedge;
 
+import static com.tngtech.archunit.base.DescribedPredicate.not;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage;
+import static com.tngtech.archunit.core.domain.properties.HasName.Predicates.nameMatching;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
@@ -27,6 +30,14 @@ class ModuleBoundaryTest {
                     .check(classes);
         }
     }
+
+    /** The AI assistant may read through the Own... interfaces. It has no way to reach one that moves money. */
+    @ArchTest
+    static final ArchRule theAssistantOnlyReadsFromOtherModules = noClasses()
+            .that().resideInAPackage("com.finedge.assistant..")
+            .should().dependOnClassesThat(resideInAnyPackage(MODULES.stream().filter(module -> !module.equals("assistant"))
+                    .map(module -> "com.finedge." + module + "..").toArray(String[]::new))
+                    .and(not(nameMatching(".*\\.api\\.Own\\w+(\\$.*)?"))));
 
     /** With no cycles, a module can be moved out without dragging the others along. */
     @ArchTest

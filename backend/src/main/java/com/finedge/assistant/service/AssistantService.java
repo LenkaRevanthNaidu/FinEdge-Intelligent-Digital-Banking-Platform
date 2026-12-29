@@ -11,7 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 /**
- * RAG in three steps: find the passages, let the LLM write from them, save the result. Not one big transaction,
+ * RAG in three steps: find the passages, let the LLM write from them or choose a tool, save the result. Not one big transaction,
  * because the LLM can take seconds and a transaction would hold a database connection all that time.
  */
 @Service
@@ -36,7 +36,7 @@ public class AssistantService {
                 : conversations.lastMessages(userId, conversationId);
         conversations.countQuestion(userId);
         List<Source> passages = search(question, earlier.isEmpty() ? null : earlier.getLast().getQuestion());
-        return conversations.save(userId, conversationId, question, writer.write(question, earlier, passages));
+        return conversations.save(userId, conversationId, question, writer.write(userId, question, earlier, passages));
     }
 
     private List<Source> search(String question, String previousQuestion) {

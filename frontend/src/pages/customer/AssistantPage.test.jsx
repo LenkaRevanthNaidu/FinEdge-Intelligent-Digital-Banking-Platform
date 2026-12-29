@@ -2,6 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { ChatProvider } from '../../chat/ChatProvider.jsx'
 import { Toasts } from '../../components/Toasts.jsx'
 import { AssistantPage } from './AssistantPage.jsx'
 
@@ -15,19 +16,18 @@ let reply
 beforeEach(() => {
   sent = []
   reply = () => new Response(JSON.stringify(answer), { status: 201 })
-  Element.prototype.scrollIntoView = () => {}
   vi.stubGlobal('fetch', async (path, { method, body }) => {
     if (method === 'GET') return new Response('[]')
     sent.push(JSON.parse(body))
     return reply()
   })
-  render(<MemoryRouter><Toasts><AssistantPage /></Toasts></MemoryRouter>)
+  render(<MemoryRouter><Toasts><ChatProvider><AssistantPage /></ChatProvider></Toasts></MemoryRouter>)
 })
 afterEach(cleanup)
 
 async function ask(text) {
   await userEvent.type(screen.getByLabelText('Your question'), text)
-  await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Send' }))
 }
 
 it('shows the answer with its source and continues the same conversation', async () => {

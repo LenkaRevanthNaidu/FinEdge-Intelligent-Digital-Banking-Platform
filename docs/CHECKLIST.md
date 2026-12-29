@@ -31,6 +31,9 @@
 - [x] Bank-style look for every page: top bar, grouped menu, new dashboard, phone statement
 - [x] Policy documents, chunking, embeddings, search, cited answers, conversation history
 - [x] Tests that the assistant cannot act or show another customer's data
+- [x] Own balance, latest transactions and next EMI through read-only tools; Java writes the answer, so the LLM never sees it
+- [x] Quality test with 20 known questions and a score
+- [x] Chat button and window on every customer page
 
 ## Extra – Payments
 - [x] "Add money" with Razorpay test mode: orders, signature check, webhook, ledger, page. Tested with a stand-in for Razorpay
@@ -60,13 +63,13 @@
 - [ ] AWS design (nothing created without approval), final docs, interview notes
 
 ## Cut first if time runs out
-Charts, role-editing screens, live customer data in the chatbot, SNS/SQS code. **Never cut:** ledger correctness, permission checks, transfer tests.
+Charts, role-editing screens, SNS/SQS code. **Never cut:** ledger correctness, permission checks, transfer tests.
 
 ## Known gaps after the Day 4 website
 - An administrator chooses a role when adding staff. Roles and permissions cannot be edited.
 - The assistant was tested with a real 3B model through Ollama and with a stand-in for Groq, but not yet with a Groq key.
 - The assistant can name the right source and still read it wrongly, above all with a small model. The source is shown so that the customer can check.
-- The assistant hides numbers and emails in a question, but not names or addresses. It knows no customer data and does not calculate an EMI.
+- The assistant hides numbers and emails in a question, but not names or addresses. It does not calculate an EMI.
 - The full browser walk through all five roles was run by script on 28 Dec 2026, but that script is not in the repository.
 - The application cannot change audit records, but someone with the database password still can.
 - Reading the audit records is not recorded itself.

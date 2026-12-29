@@ -4,9 +4,11 @@ import java.net.http.HttpClient;
 import java.time.Duration;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.embedding.EmbeddingModel;
+import org.springframework.ai.model.tool.ToolCallingManager;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.openai.api.OpenAiApi;
+import org.springframework.ai.tool.execution.DefaultToolExecutionExceptionProcessor;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.ai.vectorstore.pgvector.PgVectorStore;
 import org.springframework.ai.vectorstore.pgvector.PgVectorStore.PgDistanceType;
@@ -39,7 +41,7 @@ class AssistantConfig {
                 .build();
     }
 
-    /** Gets no tools, so the LLM can only write text. It has no way to call a transfer or a loan approval. */
+    /** AnswerWriter adds the read-only AccountTools to a question. There is no tool that changes anything. */
     @Bean
     ChatClient chatClient(RestClient.Builder http, AssistantProperties properties) {
         AssistantProperties.Llm llm = properties.llm();
@@ -60,6 +62,9 @@ class AssistantConfig {
         return ChatClient.create(OpenAiChatModel.builder().openAiApi(api).defaultOptions(options)
                 // Spring AI repeats a failed call for minutes. A customer is waiting, so try once.
                 .retryTemplate(RetryTemplate.builder().maxAttempts(1).build())
+                // If a tool fails, stop. By default its error text would be sent to the LLM.
+                .toolCallingManager(ToolCallingManager.builder().toolExecutionExceptionProcessor(
+                        new DefaultToolExecutionExceptionProcessor(true)).build())
                 .build());
     }
 }
