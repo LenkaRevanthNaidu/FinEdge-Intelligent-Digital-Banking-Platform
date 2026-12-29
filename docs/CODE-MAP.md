@@ -13,6 +13,7 @@ Start here instead of reading the whole project. Paths are under `backend/src/ma
 | `payment` | `PaymentService` (Razorpay calls, signature, webhook) → `SettlementService` (database), `RazorpayClient`, `RazorpayProperties` (test keys only) | nothing | account, customer, transaction, loan |
 | `dayend` | `DayEndService` (closes a day), `SavingsInterestService`, `DayEndScheduler` | nothing | account, customer, transaction, loan |
 | `notification` | `NotificationListener` → `NotificationWriter`; `NotificationService` | nothing | events of transaction, loan, fraud |
+| `assistant` | `AssistantService` → `PolicyIndex` (embeddings, pgvector) → `AnswerWriter` (LLM, source check); `PolicyLibrary` (documents to chunks), `ConversationStore`, `AssistantConfig` | nothing | – |
 | `common` | see below | everything | – |
 
 `common`: `ApiException` (status, code, message) with `GlobalExceptionHandler`; `AuditService.record` and `.search`; `CurrentUser.id` and `.has`; `PageResponse`; `messaging/` with `EventOutbox.add`, `OutboxRelay`, `EventReader`, `ProcessedEvents`; `config/` with money as JSON text, clock, cache and OpenAPI; `calendar/BankCalendar` with the bank's own date.
@@ -23,9 +24,10 @@ Start here instead of reading the whole project. Paths are under `backend/src/ma
 |---|---|
 | All endpoints and who may call them | `README.md`, section *API so far*, or Swagger UI while the app runs |
 | Limits, one-time code rules, loan products, late fee, savings rate, fraud points, cache time | `backend/src/main/resources/application.yml` |
-| Tables | `backend/src/main/resources/db/migration/`, V1 to V17 |
+| Policy texts of the AI assistant | `backend/src/main/resources/policies/`, numbers come from `application.yml` |
+| Tables | `backend/src/main/resources/db/migration/`, V1 to V18 |
 | Permissions and roles | Migration V1, later ones in V5, V6, V12, V14 and V15 |
-| Test helpers | `AbstractIT` (login, staff, KYC, `eventually`), `BankingIT` (`holder("100.00")` is a verified customer with money, `transfer` types the one-time code by itself), `FakeRazorpay` |
+| Test helpers | `AbstractIT` (login, staff, KYC, `eventually`), `BankingIT` (`holder("100.00")` is a verified customer with money, `transfer` types the one-time code by itself), `FakeRazorpay`, `FakeLlm` |
 
 ## The website
 
@@ -56,10 +58,10 @@ A new page needs one file in `pages/` and one line in `routes.jsx`.
 - The website never calculates money. It shows what the backend sends.
 - A new module goes into the `MODULES` list in `ModuleBoundaryTest`.
 
-## For the AI assistant
+## Good to know
 
 - Login answers `{accessToken}` and sets the refresh token as an HttpOnly cookie for `/api/v1/auth`. The access token lives for 10 minutes.
 - Errors are JSON with `status`, `detail`, `code` and, for forms, `errors[].field`.
 - Lists are `{items, page, size, totalItems, totalPages}`.
 - CORS is not set up. Vite passes `/api` on (`frontend/vite.config.js`).
-- The permission `CHAT_USE` exists. `pgvector` is in the database image, but no migration has enabled the extension yet.
+- The AI assistant has no tools and gets no customer data. Keep it that way, or add a permission check for each tool.

@@ -20,7 +20,7 @@ flowchart LR
         FRAUD["fraud (built)"] -->|AccountFreezing| ACC
         FRAUD -->|TransferHistory| TXN
         NOTE["notification (built)"]
-        AI["assistant (Day 4)"]
+        AI["assistant (built)"]
         ADM["admin and reporting (Day 5)"]
     end
     API --> PG[("PostgreSQL + pgvector")]
@@ -28,7 +28,7 @@ flowchart LR
     API -->|outbox events| KAFKA[["Kafka"]]
     KAFKA -->|own consumer group| FRAUD
     KAFKA -->|own consumer group| NOTE
-    AI -.->|Day 4| LLM["Ollama locally, or a paid LLM"]
+    AI -->|question and policy text| LLM["Groq free plan, or Ollama locally"]
 ```
 
 **Why not microservices?** A transfer must debit one account, credit another and write the ledger in one database transaction. Inside one application that is one `@Transactional` method. Across services it needs sagas and compensation, which five days cannot pay for. The boundaries make later extraction possible: replace an interface call with REST or an event.
@@ -56,6 +56,7 @@ finedge/
 │       │   ├── payment/         adding money and paying instalments with Razorpay test mode
 │       │   ├── loan/            applications, EMI, repayments
 │       │   ├── dayend/          daily bank job: interest, collection, late fees
+│       │   ├── assistant/       AI assistant: policy search, answers with sources, saved chats
 │       │   ├── fraud/           rules, alerts, investigations: also messaging/ for Kafka
 │       │   └── notification/    messages made from events
 │       └── resources/
@@ -89,7 +90,7 @@ finedge/
 | Spring Kafka, Kafka client | 3.3.16, 3.9.2 | Chosen by Spring Boot |
 | Kafka server | 3.9.2 | `apache/kafka-native`, a small build for development and testing |
 | Redis | 7.4 | `redis:7.4-alpine` |
-| Spring AI | 1.1.8 | Day 4. The 2.x line needs Spring Boot 4 |
+| Spring AI | 1.1.8 | The 2.x line needs Spring Boot 4 |
 | React, React Router, Vite | 19.3.1, 8.5.5, 8.4.6 | Latest on 28 Dec 2026 |
 
 ## Database
@@ -231,12 +232,29 @@ erDiagram
         uuid event_id PK }
 ```
 
-Planned. Each table arrives in its module's own migration, so the details below may still change.
+The AI assistant's tables. `document_chunks` holds policy text only and has no link to customers.
 
 ```mermaid
 erDiagram
     users ||--o{ chatbot_conversations : has
-    document_chunks { vector embedding }
+    users ||--o{ chatbot_usage : "asks per day"
+    chatbot_conversations ||--o{ chatbot_messages : contains
+    chatbot_conversations { uuid id PK
+        uuid user_id FK
+        varchar title }
+    chatbot_messages { uuid id PK
+        uuid conversation_id FK
+        text question
+        text answer
+        varchar kind
+        jsonb sources }
+    chatbot_usage { uuid user_id PK
+        date day PK
+        integer questions }
+    document_chunks { uuid id PK
+        text content
+        jsonb metadata
+        vector embedding "384 numbers" }
 ```
 
 Money columns are `NUMERIC(19,2)` in PostgreSQL and `BigDecimal` in Java. JSON sends money as text, because JavaScript numbers are floating point.
@@ -248,9 +266,9 @@ Money columns are `NUMERIC(19,2)` in PostgreSQL and `BigDecimal` in Java. JSON s
 | Two transfers at once | Both read the same balance and the account is overdrawn | **Done:** both account rows are locked in a fixed order, tested with parallel requests |
 | Client retries a transfer | The customer is charged twice | **Done:** idempotency key with a unique constraint |
 | Kafka and the database disagree | Money moves but the event is lost | **Done:** save the event in an outbox table in the same transaction, publish afterwards |
-| Day 4 holds React **and** AI | Neither gets finished | Core customer pages first, then RAG, then staff pages |
+| Day 4 holds React **and** AI | Neither gets finished | **Done:** the website first, then the assistant |
 | Laptop memory | Kafka, PostgreSQL, Redis, a local LLM and Kubernetes together may not fit | Compose for daily work, start Kubernetes only on Day 5 |
-| Changing the embedding model | Vector sizes differ, so stored vectors become useless | Pick one model on Day 4 and record its size |
+| Changing the embedding model | Vector sizes differ, so stored vectors become useless | **Done:** all-MiniLM-L6-v2 with 384 numbers. The column has this size, so another model needs a migration |
 | Spring Boot 3.5 is out of free support | No new security fixes | Local use only, upgrade before any public deployment |
 
 ## AWS cost risks

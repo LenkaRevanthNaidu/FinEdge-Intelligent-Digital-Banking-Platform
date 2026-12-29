@@ -29,8 +29,8 @@
 - [x] Login, registration, layout and customer pages
 - [x] Staff pages: KYC, customers, loans, fraud, users, reports
 - [x] Bank-style look for every page: top bar, grouped menu, new dashboard, phone statement
-- [ ] Policy documents, chunking, embeddings, search, cited answers, conversation history
-- [ ] Tests that the assistant cannot act or show another customer's data
+- [x] Policy documents, chunking, embeddings, search, cited answers, conversation history
+- [x] Tests that the assistant cannot act or show another customer's data
 
 ## Extra – Payments
 - [x] "Add money" with Razorpay test mode: orders, signature check, webhook, ledger, page. Tested with a stand-in for Razorpay
@@ -64,9 +64,10 @@ Charts, role-editing screens, live customer data in the chatbot, SNS/SQS code. *
 
 ## Known gaps after the Day 4 website
 - An administrator chooses a role when adding staff. Roles and permissions cannot be edited.
-- The chatbot page comes with the AI assistant.
+- The assistant was tested with a real 3B model through Ollama and with a stand-in for Groq, but not yet with a Groq key.
+- The assistant can name the right source and still read it wrongly, above all with a small model. The source is shown so that the customer can check.
+- The assistant hides numbers and emails in a question, but not names or addresses. It knows no customer data and does not calculate an EMI.
 - The full browser walk through all five roles was run by script on 28 Dec 2026, but that script is not in the repository.
-- The chat permission is stored, but its endpoint does not exist yet.
 - The application cannot change audit records, but someone with the database password still can.
 - Reading the audit records is not recorded itself.
 - An access token keeps working for up to 10 minutes after logout or after an account is disabled.

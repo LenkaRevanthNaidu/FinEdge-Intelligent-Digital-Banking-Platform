@@ -137,3 +137,15 @@ finedge:
     minimum-amount: "1.00"
     maximum-amount: "100000.00"
     maximum-instalment: "500000.00"   # Razorpay takes no more in one payment
+  assistant:
+    llm:                           # Groq's free plan. Any service with OpenAI's request format works, also Ollama
+      base-url: ${AI_BASE_URL:https://api.groq.com/openai}
+      api-key: ${AI_API_KEY:}      # empty: the assistant shows the matching policy text and writes no answer
+      model: ${AI_MODEL:openai/gpt-oss-20b}
+      reasoning-effort: ${AI_REASONING_EFFORT:low}
+      max-tokens: 1000             # thinking and answer together
+      timeout: 60s
+    passages: 4                    # chunks sent with a question
+    minimum-similarity: 0.25       # 1 is the same meaning. Below this the policies do not answer the question
+    chunk-tokens: 200              # the embedding model reads about 256 tokens at once
+    questions-per-day: 30          # per customer, because all share one free limit

@@ -54,6 +54,7 @@ public abstract class AbstractIT {
             new GenericContainer<>("redis:7.4-alpine").withExposedPorts(6379);
 
     protected static final FakeRazorpay RAZORPAY = new FakeRazorpay();
+    protected static final FakeLlm LLM = new FakeLlm();
 
     static {
         // Tests do not run FinEdgeApplication.main, so they set the time zone themselves.
@@ -83,6 +84,9 @@ public abstract class AbstractIT {
         registry.add("finedge.razorpay.key-id", () -> FakeRazorpay.KEY_ID);
         registry.add("finedge.razorpay.key-secret", () -> FakeRazorpay.KEY_SECRET);
         registry.add("finedge.razorpay.webhook-secret", () -> FakeRazorpay.WEBHOOK_SECRET);
+        registry.add("finedge.assistant.llm.base-url", LLM::url);
+        registry.add("finedge.assistant.llm.api-key", () -> FakeLlm.KEY);
+        registry.add("finedge.assistant.questions-per-day", () -> "5");
         registry.add("finedge.day-end.automatic", () -> "false");   // DayEndIT closes days itself
         registry.add("finedge.kyc.storage-dir", () -> "target/test-kyc");
         registry.add("finedge.bootstrap-admin.email", () -> ADMIN_EMAIL);
