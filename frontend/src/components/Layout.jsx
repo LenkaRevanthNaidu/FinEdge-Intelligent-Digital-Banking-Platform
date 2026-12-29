@@ -6,11 +6,14 @@ import { label } from '../lib/format.js'
 import { useAction } from '../lib/useAction.js'
 import { useApi } from '../lib/useApi.js'
 import { NOTIFICATIONS_READ } from '../lib/events.js'
+import { ChatProvider } from '../chat/ChatProvider.jsx'
+import { ChatWidget } from '../chat/ChatWidget.jsx'
 import { Icon } from './Icon.jsx'
 import { Footer } from './Footer.jsx'
 import { ErrorNote } from './ui.jsx'
 
 const NOTIFICATION_CHECK_MS = 30_000
+const ASSISTANT_PATH = '/assistant'
 
 export function Layout({ pages }) {
   const user = useUser()
@@ -21,7 +24,7 @@ export function Layout({ pages }) {
   const role = user.roles[0]
   const menu = pages.filter((page) => page.menu)
 
-  return (
+  const shell = (
     <div className="shell">
       <a className="skip-link" href="#content">Skip to content</a>
       <header className="masthead">
@@ -68,8 +71,11 @@ export function Layout({ pages }) {
         </main>
         <Footer />
       </div>
+      {role === 'CUSTOMER' && pathname !== ASSISTANT_PATH && <ChatWidget />}
     </div>
   )
+  // The chat lives here and not in a page, so it stays open when the page changes.
+  return role === 'CUSTOMER' ? <ChatProvider>{shell}</ChatProvider> : shell
 }
 
 /** Notifications come from Kafka a moment after the action, so ask again now and then. */

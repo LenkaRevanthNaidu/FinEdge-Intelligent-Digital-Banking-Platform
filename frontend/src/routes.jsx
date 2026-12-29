@@ -40,7 +40,7 @@ const PAGES = {
     { path: '/loans', group: 'Borrowing', menu: 'Loans', icon: 'loan', element: <LoansPage /> },
     { path: '/loans/:id', element: <LoanPage /> },
     { path: '/calculator', group: 'Borrowing', menu: 'EMI calculator', icon: 'calculator', element: <CalculatorPage /> },
-    { path: '/assistant', group: 'Service', menu: 'AI assistant', icon: 'chat', element: <AssistantPage /> },
+    { path: '/assistant', element: <AssistantPage /> }, // opened from the chat window
     { path: '/profile', group: 'Service', menu: 'Profile and KYC', icon: 'profile', element: <ProfilePage /> },
   ],
   BANK_EMPLOYEE: [
