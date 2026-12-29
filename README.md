@@ -2,7 +2,7 @@
 
 A portfolio **simulation** of a digital bank. It never touches real money or real banking systems.
 
-**Status: Day 3 of 5 is done, and the React website of Day 4 too.** Login, roles, KYC review, accounts, transfers, the double-entry ledger, loans, fraud alerts, Kafka notifications and the Redis cache work, and each has its pages. The AI assistant is not built yet. See the [checklist](docs/CHECKLIST.md).
+**Status: Days 1 to 4 of 5 are done.** Login, roles, KYC review, accounts, transfers, the double-entry ledger, loans, fraud alerts, Kafka notifications and the Redis cache work, and each has its pages. An AI assistant answers questions about the bank's rules and names its sources. See the [checklist](docs/CHECKLIST.md).
 
 - [Code map: which class does what](docs/CODE-MAP.md)
 - [Architecture, versions, database, risks and AWS costs](docs/ARCHITECTURE.md)
@@ -13,6 +13,7 @@ A portfolio **simulation** of a digital bank. It never touches real money or rea
 - [Daily bank job lesson: interest, overdue loans and late fees](docs/DAY-END-LESSON.md)
 - [Reversal lesson: undoing a wrong or stolen transfer](docs/REVERSALS-LESSON.md)
 - [One-time code lesson: a check before risky transfers](docs/OTP-LESSON.md)
+- [AI assistant lesson: RAG, embeddings and Spring AI](docs/ASSISTANT-LESSON.md)
 
 ## What you need
 
@@ -48,6 +49,8 @@ Open <http://localhost:5173>. The administrator's login is in your `.env` file. 
 
 **Add money** and paying a loan instalment with Razorpay need free Razorpay test keys in `.env`. Without them the rest of the bank works. The [payments lesson](docs/PAYMENTS-LESSON.md) shows how to get them. Live keys are refused.
 
+**The AI assistant** writes its answers with a free Groq key in `.env`. Without one it shows the matching policy text. The [assistant lesson](docs/ASSISTANT-LESSON.md) shows how to get the key.
+
 **Short of memory?** `docker compose up -d --wait postgres` is enough. Without Kafka, events wait in the database, so fraud alerts and notifications arrive once Kafka runs. Without Redis, summaries come from the database.
 
 To use less memory for the website, replace `npm run dev` with `npm run build` and then `npm run preview`. The address stays the same, but code changes need a new build.
@@ -75,11 +78,11 @@ Open <http://localhost:8080/swagger-ui.html>.
 
 ```bash
 cd backend
-./mvnw test      # 26 fast tests, no Docker needed
-./mvnw verify    # also 88 integration tests against a real PostgreSQL, Kafka and Redis, needs Docker
+./mvnw test      # 43 fast tests, no Docker needed
+./mvnw verify    # also 137 integration tests against a real PostgreSQL, Kafka and Redis, needs Docker
 
 cd ../frontend
-npm test         # 26 tests, no backend needed
+npm test         # 35 tests, no backend needed
 npm run lint
 ```
 
@@ -139,6 +142,7 @@ npx newman run docs/postman/FinEdge.postman_collection.json --working-dir docs/p
 | `GET /payments/settings`, `GET`, `POST /payments/orders`, `POST /payments/orders/{id}/confirm`, `.../check` | Customer, own only |
 | `POST /payments/loan-instalments` | Customer, for own loans |
 | `POST /payments/razorpay/webhook` | Razorpay, proven by its signature |
+| `POST /assistant/messages`, `GET /assistant/conversations`, `GET`, `DELETE /assistant/conversations/{id}` | Customer, own only |
 | `GET /reports/reconciliation` | Admin |
 | `GET /day-end`, `POST /day-end/close` (closes bank days, also future ones while `DAY_END_SIMULATION` is on) | Admin |
 | `GET /admin/audit?actor=&action=&entityType=&entityId=&from=&to=`, `GET /admin/audit/actions` | Admin |

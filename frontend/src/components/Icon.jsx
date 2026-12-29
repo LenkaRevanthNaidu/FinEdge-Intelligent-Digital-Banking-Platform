@@ -9,6 +9,7 @@ const PATHS = {
   calculator: 'M5 3h14v18H5zM8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01',
   profile: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
   shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
+  chat: 'M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12h5',
   check: 'M9 11l3 3 8-9M20 12v8H4V4h11',
   report: 'M4 20V4M4 20h16M9 16v-5M14 16V7M19 16v-3',
   calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',

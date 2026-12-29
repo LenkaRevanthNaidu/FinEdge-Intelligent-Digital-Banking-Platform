@@ -1,5 +1,6 @@
 import { AccountsPage } from './pages/customer/AccountsPage.jsx'
 import { AddMoneyPage } from './pages/customer/AddMoneyPage.jsx'
+import { AssistantPage } from './pages/customer/AssistantPage.jsx'
 import { BeneficiariesPage } from './pages/customer/BeneficiariesPage.jsx'
 import { CalculatorPage } from './pages/customer/CalculatorPage.jsx'
 import { DashboardPage } from './pages/customer/DashboardPage.jsx'
@@ -39,6 +40,7 @@ const PAGES = {
     { path: '/loans', group: 'Borrowing', menu: 'Loans', icon: 'loan', element: <LoansPage /> },
     { path: '/loans/:id', element: <LoanPage /> },
     { path: '/calculator', group: 'Borrowing', menu: 'EMI calculator', icon: 'calculator', element: <CalculatorPage /> },
+    { path: '/assistant', group: 'Service', menu: 'AI assistant', icon: 'chat', element: <AssistantPage /> },
     { path: '/profile', group: 'Service', menu: 'Profile and KYC', icon: 'profile', element: <ProfilePage /> },
   ],
   BANK_EMPLOYEE: [

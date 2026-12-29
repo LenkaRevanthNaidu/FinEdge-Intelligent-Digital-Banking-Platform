@@ -22,7 +22,21 @@
         <java.version>21</java.version>
         <springdoc.version>2.10.3</springdoc.version>
         <archunit.version>1.4.1</archunit.version>
+        <spring-ai.version>1.1.8</spring-ai.version>   <!-- 2.x needs Spring Boot 4 -->
+        <local-embeddings.version>1.25.1-beta35</local-embeddings.version>
     </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.springframework.ai</groupId>
+                <artifactId>spring-ai-bom</artifactId>
+                <version>${spring-ai.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
     <dependencies>
         <dependency>
@@ -71,6 +85,32 @@
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
             <version>${springdoc.version}</version>
+        </dependency>
+
+        <!-- AI assistant. The libraries and not the starters, because a starter stops the
+             application when there is no API key. AssistantConfig creates the beans instead. -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-client-chat</artifactId>
+        </dependency>
+        <!-- Groq and Ollama both understand OpenAI's request format. Nothing is sent to OpenAI. -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-openai</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-pgvector-store</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-markdown-document-reader</artifactId>
+        </dependency>
+        <!-- all-MiniLM-L6-v2 (23 MB) inside a jar. Spring AI's own version downloads PyTorch when it runs. -->
+        <dependency>
+            <groupId>dev.langchain4j</groupId>
+            <artifactId>langchain4j-embeddings-all-minilm-l6-v2-q</artifactId>
+            <version>${local-embeddings.version}</version>
         </dependency>
 
         <dependency>
