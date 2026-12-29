@@ -74,18 +74,12 @@ class PolicyLibrary {
         return SETTING.matcher(text).replaceAll(match -> {
             String value = settings.getRequiredProperty(match.group(2));
             return switch (match.group(1)) {
-                case "money" -> rupees(new BigDecimal(value));
+                case "money" -> Rupees.format(new BigDecimal(value));
                 case "share" -> plain(new BigDecimal(value).movePointRight(2));
                 case "time" -> inWords(DurationStyle.detectAndParse(value));
                 default -> plain(new BigDecimal(value));
             };
         });
-    }
-
-    /** 100000.00 becomes ₹1,00,000. Java's NumberFormat cannot group digits the Indian way. */
-    private static String rupees(BigDecimal amount) {
-        String[] parts = plain(amount).split("\\.");
-        return "₹" + parts[0].replaceAll("(\\d)(?=(\\d\\d)+\\d$)", "$1,") + (parts.length > 1 ? "." + parts[1] : "");
     }
 
     private static String plain(BigDecimal number) {

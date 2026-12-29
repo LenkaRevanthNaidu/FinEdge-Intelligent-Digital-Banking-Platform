@@ -12,6 +12,7 @@ import com.finedge.assistant.service.AnswerWriter.Answer;
 import java.net.URI;
 import java.time.Duration;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
 
@@ -53,7 +54,7 @@ class AnswerWriterTest {
         ChatClient chat = mock(ChatClient.class);
         AssistantProperties noKey = new AssistantProperties(new AssistantProperties.Llm(
                 URI.create("http://localhost"), " ", "model", "", 100, Duration.ofSeconds(1)), 4, 0.3, 200, 30);
-        Answer answer = new AnswerWriter(chat, noKey).write("Late fee?", List.of(), PASSAGES_FOUND);
+        Answer answer = new AnswerWriter(chat, null, noKey).write(UUID.randomUUID(), "Late fee?", List.of(), PASSAGES_FOUND);
         assertThat(answer.kind()).isEqualTo(PASSAGES);
         assertThat(answer.sources()).isEqualTo(PASSAGES_FOUND);
         verifyNoInteractions(chat);

@@ -7,6 +7,8 @@ import { useAction } from '../../lib/useAction.js'
 import { useApi } from '../../lib/useApi.js'
 
 const EXAMPLES = [
+  'What is my balance?',
+  'When is my next EMI?',
   'What is the late fee for a loan?',
   'When do I need a one-time code?',
   'How is an EMI calculated?',
@@ -58,7 +60,7 @@ export function AssistantPage() {
   return (
     <>
       <PageHeader title="AI assistant">
-        Ask about FinEdge&apos;s rules. It cannot see your accounts or move money.
+        Ask about FinEdge&apos;s rules or your own accounts. It cannot move money.
       </PageHeader>
       <div className="split">
         <Card title={openId ? 'Conversation' : 'New conversation'} actions={openId && (
@@ -135,6 +137,9 @@ function Exchange({ message }) {
       <p className="bubble mine">{message.question}</p>
       <div className="bubble stack">
         {message.kind === 'PASSAGES' ? <Note tone="warning">{message.answer}</Note> : <p>{message.answer}</p>}
+        {message.kind === 'ACCOUNT_DATA' && (
+          <p className="muted">From your accounts, {dateTime(message.createdAt)}. Not sent to the AI service.</p>
+        )}
         {message.sources.length > 0 && (
           <div>
             <div className="muted">Sources</div>

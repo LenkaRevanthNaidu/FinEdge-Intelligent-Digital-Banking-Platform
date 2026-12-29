@@ -25,6 +25,8 @@ public class FakeLlm {
     /** The bodies of all requests, to check what leaves the bank. */
     public final List<String> requests = new CopyOnWriteArrayList<>();
     public volatile String answer;
+    /** Names of the tools that the LLM chooses instead of writing. */
+    public volatile List<String> tools;
     public volatile int status;
 
     FakeLlm() {
@@ -42,6 +44,7 @@ public class FakeLlm {
     public final void reset() {
         requests.clear();
         answer = "It is in the policy [1].";
+        tools = List.of();
         status = 200;
     }
 
@@ -64,9 +67,12 @@ public class FakeLlm {
     }
 
     private String body() throws JsonProcessingException {
+        Map<String, Object> message = tools.isEmpty() ? Map.of("role", "assistant", "content", answer)
+                : Map.of("role", "assistant", "tool_calls", tools.stream().map(tool -> Map.of("id", "call_" + tool,
+                        "type", "function", "function", Map.of("name", tool, "arguments", "{}"))).toList());
         return JSON.writeValueAsString(Map.of("id", "chatcmpl-1", "object", "chat.completion", "created", 1,
-                "model", "fake", "choices", List.of(Map.of("index", 0, "finish_reason", "stop",
-                        "message", Map.of("role", "assistant", "content", answer))),
+                "model", "fake", "choices", List.of(Map.of("index", 0, "message", message,
+                        "finish_reason", tools.isEmpty() ? "stop" : "tool_calls")),
                 "usage", Map.of("prompt_tokens", 1, "completion_tokens", 1, "total_tokens", 2)));
     }
 }
