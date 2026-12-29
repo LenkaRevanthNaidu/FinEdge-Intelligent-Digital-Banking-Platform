@@ -1,4 +1,6 @@
-# PostgreSQL, Kafka and Redis, with small memory limits. The apps join on Day 5.
+# docker compose up -d --wait                         PostgreSQL, Kafka and Redis. Run the apps yourself
+# docker compose --profile app up -d --build --wait   everything, also the backend and the website
+#
 # Short of memory? `docker compose up -d --wait postgres` is enough to run the bank. Without Kafka,
 # events wait in the database. Without Redis, every summary comes from the database.
 name: finedge
@@ -28,10 +30,11 @@ services:
       KAFKA_PROCESS_ROLES: broker,controller        # one server does both jobs, no ZooKeeper
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
-      # The address Kafka tells clients to use, so it must be the port on this computer.
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:${KAFKA_PORT:-9092}
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_LISTENERS: PLAINTEXT://:9092,DOCKER://:29092,CONTROLLER://:9093
+      # The addresses Kafka tells clients to use: one for programs on this computer, one for
+      # containers. Inside a container "localhost" is that container, so it cannot use the first.
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:${KAFKA_PORT:-9092},DOCKER://kafka:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,DOCKER:PLAINTEXT,CONTROLLER:PLAINTEXT
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_OFFSETS_TOPIC_NUM_PARTITIONS: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
@@ -60,6 +63,35 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+  backend:
+    profiles: [app]              # starts only when asked for, so IntelliJ can still use port 8080
+    build: ./backend
+    image: finedge-backend
+    env_file: .env               # read when the container starts, never copied into the image
+    environment:                 # these win over .env, where the addresses are for this computer
+      DB_HOST: postgres
+      DB_PORT: 5432
+      # The name "kafka" exists only while that container runs, and the backend refuses to start when it
+      # knows no address at all. The second one always exists, nobody answers there, and the bank works.
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092,localhost:9092
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    ports:
+      - "127.0.0.1:8080:8080"    # for Swagger and Postman. The website does not need it
+    volumes:
+      - ./storage/kyc:/data/kyc  # the same folder as without Docker, so old documents still open
+    depends_on:                  # Kafka and Redis are missing on purpose: the bank works without them
+      postgres: { condition: service_healthy }
+    mem_limit: 640m
+  frontend:
+    profiles: [app]
+    build: ./frontend
+    image: finedge-frontend
+    ports:
+      - "127.0.0.1:${WEB_PORT:-5173}:8080"
+    depends_on:
+      backend: { condition: service_healthy }
+    mem_limit: 64m
 volumes:
   postgres-data:
   kafka-data:

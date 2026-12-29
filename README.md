@@ -13,6 +13,7 @@ A portfolio **simulation** of a digital bank. It never touches real money or rea
 - [Daily bank job lesson: interest, overdue loans and late fees](docs/DAY-END-LESSON.md)
 - [Reversal lesson: undoing a wrong or stolen transfer](docs/REVERSALS-LESSON.md)
 - [One-time code lesson: a check before risky transfers](docs/OTP-LESSON.md)
+- [Docker lesson: the whole bank with one command](docs/DOCKER-LESSON.md)
 - [AI assistant lesson: RAG, tool calling and Spring AI](docs/ASSISTANT-LESSON.md)
 
 ## What you need
@@ -26,9 +27,20 @@ A portfolio **simulation** of a digital bank. It never touches real money or rea
 
 You do not need to install Maven. The wrapper (`mvnw`) downloads the right version.
 
-## Run it
+## Run everything in Docker
 
-From the project folder:
+You need only Docker and, for the first line, Node.js. From the project folder:
+
+```bash
+node scripts/init-env.mjs                            # once: creates .env with random secrets
+docker compose --profile app up -d --build --wait    # the first time takes several minutes
+```
+
+Open <http://localhost:5173>. Swagger is at <http://localhost:8080/swagger-ui.html>. `docker compose --profile app down` stops it and keeps the data. Short of memory? `docker compose up -d --build --wait backend frontend` leaves out Kafka and Redis. The [Docker lesson](docs/DOCKER-LESSON.md) explains every part.
+
+## Run it for development
+
+The backend and the website run on your computer, so a code change needs no new image. From the project folder:
 
 ```bash
 node scripts/init-env.mjs      # once: creates .env with random secrets
@@ -100,7 +112,7 @@ Start the app, then in Postman:
 1. Import `docs/postman/FinEdge.postman_collection.json`.
 2. In the collection's **Variables**, set `adminPassword` to `BOOTSTRAP_ADMIN_PASSWORD` from your `.env` file.
 3. In both *submits KYC* requests, choose `docs/postman/sample-document.pdf` for the two files. Postman does not carry files over with a collection.
-4. Run the collection from top to bottom. It creates two customers and an employee, moves money, takes a loan, investigates a fraud alert and checks that the books balance.
+4. Run the collection from top to bottom. It creates two customers and an employee, moves money, takes a loan, investigates a fraud alert and checks that the books balance. The last assistant check needs an `AI_API_KEY`. Without one, that check fails.
 
 Or run it without Postman, from the project folder:
 
@@ -116,7 +128,9 @@ npx newman run docs/postman/FinEdge.postman_collection.json --working-dir docs/p
 | Port 5432 is already in use | Another PostgreSQL is running. Set `DB_PORT=5433` in `.env`. |
 | Port 9092 or 6379 is already in use | Set `KAFKA_PORT` or `REDIS_PORT` in `.env`, then run `docker compose up -d` again. |
 | The website says the bank is not available | The backend is not running on port 8080. For another address set `BACKEND_URL` before `npm run dev`. |
-| Port 5173 is already in use | The website already runs in another terminal. |
+| Port 5173 is already in use | The website already runs in another terminal or in Docker. `WEB_PORT` in `.env` moves the Docker one. |
+| Port 8080 is already in use | The backend runs in IntelliJ and in Docker. Stop one of them. |
+| Linux only: KYC documents cannot be saved in Docker | The container's user has id 1000 and must own the folder: `sudo chown -R 1000 storage`. |
 | `password authentication failed` | The database volume was created with an older `.env`. `docker compose down -v` deletes the local data and starts fresh. |
 | `Could not find a valid Docker environment` | Start Docker Desktop before `verify`. |
 

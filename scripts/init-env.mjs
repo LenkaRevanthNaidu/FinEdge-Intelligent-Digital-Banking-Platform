@@ -1,6 +1,6 @@
 // Creates .env from .env.example with random secrets. Works on Windows, macOS and Linux.
 import { randomBytes } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const path = (name) => fileURLToPath(new URL(`../${name}`, import.meta.url));
@@ -14,6 +14,9 @@ let content = readFileSync(path('.env.example'), 'utf8').replace(/^# Template on
 for (const [key, value] of Object.entries(secrets)) {
   content = content.replace(new RegExp(`^${key}=.*$`, 'm'), () => `${key}=${value}`);
 }
+
+// For KYC documents. Created here, because on Linux Docker would create it for root only.
+mkdirSync(path('storage/kyc'), { recursive: true });
 
 try {
   // "wx" fails if the file exists, so existing secrets are never overwritten.
