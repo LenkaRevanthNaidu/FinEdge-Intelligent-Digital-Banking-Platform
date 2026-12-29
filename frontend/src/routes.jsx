@@ -10,6 +10,7 @@ import { TransactionsPage } from './pages/customer/TransactionsPage.jsx'
 import { TransferPage } from './pages/customer/TransferPage.jsx'
 import { AdminDashboard } from './pages/admin/AdminDashboard.jsx'
 import { AllCustomersPage } from './pages/admin/AllCustomersPage.jsx'
+import { AuditPage } from './pages/admin/AuditPage.jsx'
 import { DayEndPage } from './pages/admin/DayEndPage.jsx'
 import { ReportsPage } from './pages/admin/ReportsPage.jsx'
 import { UsersPage } from './pages/admin/UsersPage.jsx'
@@ -64,6 +65,7 @@ const PAGES = {
     { path: '/day-end', menu: 'Day end', icon: 'calendar', element: <DayEndPage /> },
     { path: '/users', menu: 'Users', icon: 'people', element: <UsersPage /> },
     { path: '/customers', menu: 'Customers', icon: 'profile', element: <AllCustomersPage /> },
+    { path: '/audit', menu: 'Audit records', icon: 'history', element: <AuditPage /> },
   ],
 }
 

@@ -22,10 +22,10 @@ export function bankDay(offset = 0) {
 
 export const accountNumber = (number) => (number ? number.replace(/(\d{4})(?=\d)/g, '$1 ') : '–')
 
-/** LOAN_DISBURSEMENT becomes "Loan disbursement". */
+/** LOAN_DISBURSEMENT becomes "Loan disbursement", and KYC_APPROVED becomes "KYC approved". */
 export function label(code) {
   if (!code) return '–'
-  const words = code.replaceAll('_', ' ').toLowerCase()
+  const words = code.replaceAll('_', ' ').toLowerCase().replace(/\b(kyc|otp)\b/g, (short) => short.toUpperCase())
   return words[0].toUpperCase() + words.slice(1)
 }
 

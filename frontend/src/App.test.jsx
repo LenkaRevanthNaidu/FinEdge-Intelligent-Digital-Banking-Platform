@@ -25,7 +25,7 @@ it.each([
   ['BANK_EMPLOYEE', ['Dashboard', 'KYC review', 'My customers']],
   ['LOAN_OFFICER', ['Dashboard', 'Loan review', 'EMI calculator']],
   ['FRAUD_ANALYST', ['Dashboard', 'Fraud alerts']],
-  ['ADMIN', ['Dashboard', 'Reports', 'Day end', 'Users', 'Customers']],
+  ['ADMIN', ['Dashboard', 'Reports', 'Day end', 'Users', 'Customers', 'Audit records']],
 ])('%s gets a dashboard and only the menu of the role', (role, items) => {
   open('/', role)
   expect(menu()).toEqual(items)

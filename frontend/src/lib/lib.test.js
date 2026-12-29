@@ -20,6 +20,7 @@ describe('format', () => {
 
   it('makes codes and account numbers readable', () => {
     expect(label('LOAN_DISBURSEMENT')).toBe('Loan disbursement')
+    expect(label('KYC_APPROVED')).toBe('KYC approved')
     expect(accountNumber('123456789012')).toBe('1234 5678 9012')
   })
 })

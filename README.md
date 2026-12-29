@@ -141,6 +141,7 @@ npx newman run docs/postman/FinEdge.postman_collection.json --working-dir docs/p
 | `POST /payments/razorpay/webhook` | Razorpay, proven by its signature |
 | `GET /reports/reconciliation` | Admin |
 | `GET /day-end`, `POST /day-end/close` (closes bank days, also future ones while `DAY_END_SIMULATION` is on) | Admin |
+| `GET /admin/audit?actor=&action=&entityType=&entityId=&from=&to=`, `GET /admin/audit/actions` | Admin |
 | `GET /admin/users`, `POST /admin/users`, `PUT /admin/users/{id}/status` | Admin |
 
 Loan products, fraud points and limits are in `application.yml`: 100,000 per transfer, 200,000 per account per day (India time) and 1,000,000 per deposit. A one-time code is needed from 25,000 upwards, and for any amount in the first 24 hours after adding a beneficiary.
