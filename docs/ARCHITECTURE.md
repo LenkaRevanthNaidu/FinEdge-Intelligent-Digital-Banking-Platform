@@ -56,6 +56,7 @@ finedge/
 │       │   ├── payment/         adding money and paying instalments with Razorpay test mode
 │       │   ├── loan/            applications, EMI, repayments
 │       │   ├── dayend/          daily bank job: interest, collection, late fees
+│       │   ├── assistant/       AI assistant: policy search, answers with sources, saved chats
 │       │   ├── fraud/           rules, alerts, investigations: also messaging/ for Kafka
 │       │   └── notification/    messages made from events
 │       └── resources/
