@@ -4,7 +4,7 @@ Start here instead of reading the whole project. Paths are under `backend/src/ma
 
 | Module | Main classes | Offers to other modules (`api/`) | Uses |
 |---|---|---|---|
-| `auth` | `AuthService`, `TokenService`, `UserAdminService`, `SecurityConfig` | nothing | customer |
+| `auth` | `AuthService`, `TokenService`, `UserAdminService`, `AuditTrailService` (audit records with emails), `SecurityConfig` | nothing | customer |
 | `customer` | `CustomerService`, `KycService`, `CustomerAssignmentService` | `CustomerDirectory` (find by id or user, names for a list), `CustomerOnboarding`, `StaffDirectory` | – |
 | `account` | `AccountService`, `AccountSummaryService` (Redis), `AccountLedgerAdapter` | `AccountDirectory` (find, ownership), `AccountPostings` (lock, debit, credit), `AccountFreezing`, `AccountNumber` | customer |
 | `transaction` | `MoneyMovementService` (rules), `TransferOtpService` (one-time codes), `ReversalService` (undoing a transfer), `LedgerService` (entries), `StatementService`, `ReconciliationService`, `BeneficiaryService` | `LoanPostings`, `TopUpPostings`, `InterestPostings`, `TransferReversals`, `TransferHistory`, `TransactionEvents` | account, customer |
@@ -15,7 +15,7 @@ Start here instead of reading the whole project. Paths are under `backend/src/ma
 | `notification` | `NotificationListener` → `NotificationWriter`; `NotificationService` | nothing | events of transaction, loan, fraud |
 | `common` | see below | everything | – |
 
-`common`: `ApiException` (status, code, message) with `GlobalExceptionHandler`; `AuditService.record`; `CurrentUser.id` and `.has`; `PageResponse`; `messaging/` with `EventOutbox.add`, `OutboxRelay`, `EventReader`, `ProcessedEvents`; `config/` with money as JSON text, clock, cache and OpenAPI; `calendar/BankCalendar` with the bank's own date.
+`common`: `ApiException` (status, code, message) with `GlobalExceptionHandler`; `AuditService.record` and `.search`; `CurrentUser.id` and `.has`; `PageResponse`; `messaging/` with `EventOutbox.add`, `OutboxRelay`, `EventReader`, `ProcessedEvents`; `config/` with money as JSON text, clock, cache and OpenAPI; `calendar/BankCalendar` with the bank's own date.
 
 ## Where to find things
 
@@ -23,7 +23,7 @@ Start here instead of reading the whole project. Paths are under `backend/src/ma
 |---|---|
 | All endpoints and who may call them | `README.md`, section *API so far*, or Swagger UI while the app runs |
 | Limits, one-time code rules, loan products, late fee, savings rate, fraud points, cache time | `backend/src/main/resources/application.yml` |
-| Tables | `backend/src/main/resources/db/migration/`, V1 to V16 |
+| Tables | `backend/src/main/resources/db/migration/`, V1 to V17 |
 | Permissions and roles | Migration V1, later ones in V5, V6, V12, V14 and V15 |
 | Test helpers | `AbstractIT` (login, staff, KYC, `eventually`), `BankingIT` (`holder("100.00")` is a verified customer with money, `transfer` types the one-time code by itself), `FakeRazorpay` |
 

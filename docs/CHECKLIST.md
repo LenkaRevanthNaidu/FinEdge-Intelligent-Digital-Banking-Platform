@@ -49,6 +49,10 @@
 - [x] Simulated OTP before a large transfer or one to a new beneficiary: tied to one transfer, 5 minutes, 3 tries, 5 codes per 15 minutes
 - [x] Code step on the transfer page, with the "SMS" on the screen
 
+## Extra – Audit page
+- [x] Read-only search of the audit records for the administrator: by person, action, record and date
+- [x] Page with links from a user to what they did, and from a record to its whole story
+
 ## Day 5 – Delivery
 - [ ] Dockerfiles, full Compose stack
 - [ ] GitHub Actions, SonarQube
@@ -59,11 +63,12 @@
 Charts, role-editing screens, live customer data in the chatbot, SNS/SQS code. **Never cut:** ledger correctness, permission checks, transfer tests.
 
 ## Known gaps after the Day 4 website
-- The website has no audit page, because the backend has no endpoint that reads audit records yet.
 - An administrator chooses a role when adding staff. Roles and permissions cannot be edited.
 - The chatbot page comes with the AI assistant.
 - The full browser walk through all five roles was run by script on 28 Dec 2026, but that script is not in the repository.
-- Chat and audit-reading permissions are stored, but their endpoints do not exist yet.
+- The chat permission is stored, but its endpoint does not exist yet.
+- The application cannot change audit records, but someone with the database password still can.
+- Reading the audit records is not recorded itself.
 - An access token keeps working for up to 10 minutes after logout or after an account is disabled.
 - Registration says when an email is taken. A production bank would confirm by email instead.
 - There is no per-IP rate limit, password reset or email verification.

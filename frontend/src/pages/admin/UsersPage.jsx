@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { post, put } from '../../api/client.js'
 import { useUser } from '../../auth/session.js'
 import { useToast } from '../../components/toast.js'
@@ -45,6 +46,7 @@ export function UsersPage() {
                 { title: 'Role', cell: (user) => user.roles.map(label).join(', ') },
                 { title: 'Status', cell: (user) => <Badge code={user.status} /> },
                 { title: 'Since', cell: (user) => date(user.createdAt) },
+                { title: 'Activity', cell: (user) => <Link to={`/audit?${new URLSearchParams({ actor: user.email })}`} aria-label={`What ${user.email} did`}>What they did</Link> },
                 {
                   title: 'Access', align: 'end',
                   cell: (user) => (user.id === me.id ? 'You' : (

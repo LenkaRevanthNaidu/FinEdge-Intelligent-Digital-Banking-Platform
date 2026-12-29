@@ -49,4 +49,8 @@ class AuditLog {
         this.details = details;
         this.createdAt = createdAt;
     }
+
+    AuditRecord toRecord() {
+        return new AuditRecord(id, actorUserId, action, entityType, entityId, details, createdAt);
+    }
 }
