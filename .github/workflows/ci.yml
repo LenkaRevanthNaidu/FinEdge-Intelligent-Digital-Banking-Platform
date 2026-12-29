@@ -1,0 +1,80 @@
+# Runs on GitHub's computers, free for a public repository. Nothing is deployed and no secrets are needed.
+name: CI
+on:
+  pull_request:                  # every push to a branch with an open pull request
+  push:
+    branches: [main]             # and once more after the merge, on the real result
+  workflow_dispatch:             # a "Run workflow" button on the Actions page
+
+permissions:
+  contents: read                 # the token GitHub gives this run can read the code and nothing else
+
+concurrency:                     # a newer push to a pull request stops the older run. main always finishes
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+# The three jobs run at the same time, each on its own new computer.
+jobs:
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven           # keeps downloaded libraries until pom.xml changes
+      # Fast tests, then the integration tests. Testcontainers starts PostgreSQL, Kafka and Redis itself.
+      - run: ./mvnw -B -ntp verify
+
+  frontend:
+    name: Website checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22       # the same as in frontend/Dockerfile
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  docker:
+    name: Docker images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Create .env with random passwords
+        run: node scripts/init-env.mjs
+      - name: Build both images
+        run: docker compose --profile app build
+      # An image can build and still not start, so start everything and wait until it is healthy.
+      - name: Start the whole bank
+        run: docker compose --profile app up -d --wait --wait-timeout 240
+      - name: Ask the website and the API
+        run: |
+          curl -fsS http://localhost:5173/ | grep -q '<div id="root">'
+          # Through nginx to Spring Boot. Without a login the right answer is 401.
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:5173/api/v1/accounts)" = 401
+      - name: Show the logs
+        if: failure()
+        run: docker compose --profile app ps -a; docker compose --profile app logs --tail 200
