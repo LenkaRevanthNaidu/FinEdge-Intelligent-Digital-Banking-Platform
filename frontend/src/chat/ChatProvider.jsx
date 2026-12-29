@@ -12,6 +12,7 @@ export function ChatProvider({ children }) {
   const [messages, setMessages] = useState([])
   const [draft, setDraft] = useState('')
   const [waitingFor, setWaitingFor] = useState(null) // the question that has no answer yet
+  const [windowOpen, setWindowOpen] = useState(false)
   const [changes, setChanges] = useState(0) // tells the list of conversations to load again
 
   const ask = useAction(async (question) => {
@@ -34,7 +35,7 @@ export function ChatProvider({ children }) {
   }
 
   const chat = {
-    conversationId, messages, draft, setDraft, waitingFor, changes,
+    conversationId, messages, draft, setDraft, waitingFor, changes, windowOpen, setWindowOpen,
     busy: ask.busy || change.busy,
     error: ask.error ?? change.error,
     ask: (question) => {

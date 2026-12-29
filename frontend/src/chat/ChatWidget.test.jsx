@@ -66,6 +66,18 @@ it('keeps the conversation on the next page and on the full page', async () => {
   expect(asked.map((body) => body.conversationId)).toEqual([null, 'c1'])
 })
 
+it('goes from the full page back to the small window on the page before', async () => {
+  open('/notifications')
+  fireEvent.click(chatButton())
+  fireEvent.click(screen.getByRole('button', { name: 'My balance' }))
+  await screen.findByText('Answer to: What is my balance?')
+  fireEvent.click(screen.getByRole('link', { name: 'Open full page' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Minimize' }))
+
+  expect(screen.getByRole('heading', { level: 1, name: 'Notifications' })).toBeTruthy()
+  expect(within(chatWindow()).getByText('Answer to: What is my balance?')).toBeTruthy()
+})
+
 it('closes with Escape and gives the focus back to the button', () => {
   open('/notifications')
   fireEvent.click(chatButton())
