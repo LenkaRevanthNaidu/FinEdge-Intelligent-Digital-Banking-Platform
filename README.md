@@ -1,5 +1,7 @@
 # FinEdge – Intelligent Digital Banking Platform
 
+[![CI](https://github.com/LenkaRevanthNaidu/FinEdge-Intelligent-Digital-Banking-Platform./actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/LenkaRevanthNaidu/FinEdge-Intelligent-Digital-Banking-Platform./actions/workflows/ci.yml)
+
 A portfolio **simulation** of a digital bank. It never touches real money or real banking systems.
 
 **Status: Days 1 to 4 of 5 are done.** Login, roles, KYC review, accounts, transfers, the double-entry ledger, loans, fraud alerts, Kafka notifications and the Redis cache work, and each has its pages. An AI assistant in a chat window answers questions about the bank's rules, names its sources, and shows customers their own balance, latest transactions and next EMI. See the [checklist](docs/CHECKLIST.md).
@@ -14,6 +16,7 @@ A portfolio **simulation** of a digital bank. It never touches real money or rea
 - [Reversal lesson: undoing a wrong or stolen transfer](docs/REVERSALS-LESSON.md)
 - [One-time code lesson: a check before risky transfers](docs/OTP-LESSON.md)
 - [Docker lesson: the whole bank with one command](docs/DOCKER-LESSON.md)
+- [CI lesson: GitHub runs the tests for you](docs/CI-LESSON.md)
 - [AI assistant lesson: RAG, tool calling and Spring AI](docs/ASSISTANT-LESSON.md)
 
 ## What you need
