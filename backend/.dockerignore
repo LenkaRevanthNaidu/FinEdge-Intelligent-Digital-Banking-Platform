@@ -1,0 +1,5 @@
+# Only these go to Docker. Everything else stays out, also files added later.
+*
+!pom.xml
+!src
+src/test

@@ -57,7 +57,7 @@
 - [x] Page with links from a user to what they did, and from a record to its whole story
 
 ## Day 5 – Delivery
-- [ ] Dockerfiles, full Compose stack
+- [x] Dockerfiles, full Compose stack ([lesson](DOCKER-LESSON.md))
 - [ ] GitHub Actions, SonarQube
 - [ ] Kubernetes manifests, Helm chart, run on Kind
 - [ ] AWS design (nothing created without approval), final docs, interview notes

@@ -1,0 +1,46 @@
+# nginx does what Vite does while developing: it serves the website and passes /api on to Spring Boot.
+# The browser sees one address, so there is no CORS and the login cookie works.
+# ${NAMES} in capitals are filled in when the container starts.
+upstream backend {
+    zone backend 64k;
+    # Look the name up again and again: a new backend container gets a new IP address.
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;
+    server ${BACKEND_ADDRESS} resolve;
+}
+
+server {
+    listen 8080;
+    root /usr/share/nginx/html;
+    server_tokens off;
+    client_max_body_size 11m;          # the same as max-request-size in application.yml
+
+    gzip on;
+    gzip_types text/css application/javascript image/svg+xml;
+
+    location /api/ {
+        proxy_pass http://backend;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 90s;        # the assistant may think for up to 60 seconds
+    }
+
+    location = /healthz {
+        access_log off;
+        return 200 "ok\n";
+    }
+
+    # Vite puts a hash in these names, so a changed file has a new name and may be kept for a year.
+    location /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        try_files $uri =404;
+    }
+
+    # /transfers is a page inside React, not a file. Send index.html and let React Router choose.
+    location / {
+        add_header Cache-Control "no-cache";
+        try_files $uri /index.html;
+    }
+}

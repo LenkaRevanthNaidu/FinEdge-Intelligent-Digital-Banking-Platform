@@ -49,6 +49,14 @@ Paths are under `frontend/src/`.
 
 A new page needs one file in `pages/` and one line in `routes.jsx`.
 
+## Docker
+
+| Looking for | Go to |
+|---|---|
+| Which containers run, ports, memory limits, addresses between containers | `docker-compose.yml`, the profile `app` holds backend and frontend |
+| How the images are built, Java's memory settings | `backend/Dockerfile`, `frontend/Dockerfile` |
+| Website files, passing `/api` on, upload size | `frontend/nginx.conf.template` |
+
 ## Rules every change follows
 
 - Money is `BigDecimal`, moves only through `LedgerService`, and is text in JSON.
