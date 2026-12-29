@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { useEffect, useRef } from 'react'
+import { Link, useLocation } from 'react-router'
 import { Icon } from '../components/Icon.jsx'
 import { useChat } from './chat.js'
 import { Conversation } from './Conversation.jsx'
 
 /** The round button on every customer page and the window above it. CSS hides both while a dialog or payment is open. */
 export function ChatWidget() {
-  const [open, setOpen] = useState(false)
   const chat = useChat()
+  const { windowOpen: open, setWindowOpen: setOpen } = chat
+  const { pathname, search } = useLocation()
   const input = useRef(null)
   const button = useRef(null)
 
@@ -33,7 +34,10 @@ export function ChatWidget() {
             <button type="button" className="icon-button" aria-label="New chat" title="New chat" disabled={chat.busy} onClick={chat.startNew}>
               <Icon name="add" />
             </button>
-            <Link to="/assistant" className="icon-button" aria-label="Open full page" title="Open full page">
+            <Link
+              to="/assistant" state={{ from: pathname + search }} onClick={() => setOpen(false)}
+              className="icon-button" aria-label="Open full page" title="Open full page"
+            >
               <Icon name="expand" />
             </Link>
             <button type="button" className="icon-button" aria-label="Close chat" title="Close" onClick={close}>
@@ -48,6 +52,7 @@ export function ChatWidget() {
         aria-expanded={open} aria-controls="chat-window" onClick={() => setOpen(!open)}
       >
         <Icon name={open ? 'close' : 'bot'} />
+        {!open && <span className="chat-hint" aria-hidden="true">Need help? Ask FinEdge Assistant</span>}
       </button>
     </div>
   )

@@ -1,6 +1,8 @@
 import { useEffect } from 'react'
+import { useLocation, useNavigate } from 'react-router'
 import { useChat } from '../../chat/chat.js'
 import { Conversation } from '../../chat/Conversation.jsx'
+import { Icon } from '../../components/Icon.jsx'
 import { useToast } from '../../components/toast.js'
 import { Button, Card, Loaded, PageHeader } from '../../components/ui.jsx'
 import { dateTime } from '../../lib/format.js'
@@ -10,17 +12,26 @@ import { useApi } from '../../lib/useApi.js'
 export function AssistantPage() {
   const chat = useChat()
   const toast = useToast()
+  const navigate = useNavigate()
+  const { state } = useLocation()
   const { reload, ...conversations } = useApi('/assistant/conversations')
 
   useEffect(() => {
     if (chat.changes > 0) reload()
   }, [chat.changes, reload])
 
+  /** Back to the page the customer came from, with the same chat in the small window. */
+  function minimize() {
+    chat.setWindowOpen(true)
+    navigate(state?.from ?? '/')
+  }
+
   return (
     <>
       <PageHeader title="FinEdge Assistant" actions={(
         <>
           <Button variant="secondary" disabled={chat.busy} onClick={chat.startNew}>New chat</Button>
+          <Button variant="secondary" onClick={minimize}><Icon name="minimize" /> Minimize</Button>
           {chat.conversationId && (
             <Button variant="secondary" disabled={chat.busy}
               onClick={() => chat.remove(() => toast('The conversation was deleted.'))}>Delete chat</Button>

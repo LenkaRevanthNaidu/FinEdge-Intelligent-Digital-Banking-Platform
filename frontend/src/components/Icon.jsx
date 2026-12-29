@@ -11,6 +11,7 @@ const PATHS = {
   shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
   bot: 'M5 8h14v11H5zM12 8V4M12 4h.01M9 12.5v1M15 12.5v1M9.5 16h5M2.5 12v3M21.5 12v3',
   send: 'M4 12l16-8-6 16-3-7zM11 13l9-9',
+  minimize: 'M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7',
   expand: 'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7',
   check: 'M9 11l3 3 8-9M20 12v8H4V4h11',
   report: 'M4 20V4M4 20h16M9 16v-5M14 16V7M19 16v-3',

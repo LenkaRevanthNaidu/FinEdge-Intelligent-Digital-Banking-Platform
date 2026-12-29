@@ -204,10 +204,14 @@ tbody tr:last-child td { border-bottom: 0; }
 .chat-form { display: flex; flex: none; gap: 8px; padding: 0 16px; }
 .chat-form .button { flex: none; width: 46px; padding: 0; }
 .chat-privacy { flex: none; padding: 8px 16px 12px; color: var(--ink-soft); font-size: 0.76rem; }
-.chat-page { display: flex; height: max(440px, calc(100dvh - 260px)); padding: 0; }
+.card.chat-page { display: flex; height: max(440px, calc(100dvh - 260px)); padding: 0; }
 .chat-button { position: fixed; right: 24px; bottom: 24px; z-index: 14; display: grid; place-items: center; width: 60px; height: 60px; border: 0; border-radius: 50%; background: var(--brand); color: #fff; box-shadow: 0 6px 20px #0d2f2a59; cursor: pointer; }
 .chat-button:hover { background: var(--brand-dark); }
 .chat-button .icon { width: 30px; height: 30px; }
+/* Only for a mouse or the keyboard: on a touch screen it would stay after a tap. */
+.chat-hint { position: absolute; right: 72px; padding: 8px 14px; border-radius: 10px; background: var(--night); color: #fff; font-size: 0.92rem; white-space: nowrap; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.15s; }
+.chat-button:focus-visible .chat-hint { opacity: 1; visibility: visible; }
+@media (hover: hover) { .chat-button:hover .chat-hint { opacity: 1; visibility: visible; } }
 .chat-window { position: fixed; right: 24px; bottom: 96px; z-index: 14; display: flex; flex-direction: column; width: 380px; height: min(600px, calc(100dvh - 176px)); overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 12px 40px #0d2f2a4d; }
 .chat-header { display: flex; flex: none; align-items: center; gap: 4px; padding: 10px 8px 10px 14px; background: var(--night); color: #fff; }
 .chat-header .icon-button { color: #fff; }

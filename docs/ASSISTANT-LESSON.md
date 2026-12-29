@@ -153,7 +153,7 @@ The small model often chose no tool or forgot the source number. So the same cod
 
 The button and window are in `frontend/src/chat/`. They sit in `Layout.jsx`, not in a page. When the customer opens another page, React Router replaces only the page inside the layout, so the chat keeps its messages. It is like the main Blade layout with `@yield('content')`, except that Blade loads everything again and React does not.
 
-- `ChatProvider` holds the conversation in a **context**, so the window and the full page show the same chat.
+- `ChatProvider` holds the conversation, and whether the window is open, in a **context**. So the window and the full page show the same chat, and **Minimize** can go from one back to the other.
 - `ChatWidget` is the button and the window, `Conversation` is the part both views share.
 - CSS hides the button while a dialog (OTP) or the Razorpay window is open, so it never covers a payment.
 
