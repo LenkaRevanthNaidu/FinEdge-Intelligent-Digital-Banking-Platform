@@ -94,6 +94,14 @@ finedge:
     daily-transfer-limit: "200000.00"  # per account, all transfers together
     deposit-limit: "1000000.00"
     bank-zone: Asia/Kolkata            # when "today" starts for the daily limit and statements
+    otp:                               # one-time code before a risky transfer, never between own accounts
+      large-amount: "25000.00"         # this much or more
+      new-beneficiary-for: 24h         # any amount, this long after adding the beneficiary
+      valid-for: 5m
+      max-attempts: 3                  # wrong tries per code
+      max-codes: 5                     # per account within the window below
+      max-codes-window: 15m
+      show-code: ${OTP_SHOW_CODE:true} # puts the "SMS" on the screen, because there is no real phone
   messaging:
     relay-interval: 500ms        # how often waiting events are sent to Kafka
     consumer-attempts: 4         # the first try and three retries, then the dead-letter topic

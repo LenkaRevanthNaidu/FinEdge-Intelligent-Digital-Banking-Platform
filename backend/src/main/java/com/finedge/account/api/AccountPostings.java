@@ -32,6 +32,9 @@ public interface AccountPostings {
     /** Whether debit would succeed. Only reliable for a locked account. */
     boolean canDebit(UUID accountId, BigDecimal amount);
 
+    /** Fails with the error that moving this amount between two locked accounts would give, but moves nothing. */
+    void requireCanMove(UUID fromAccountId, UUID toAccountId, BigDecimal amount);
+
     /** The balance of a locked account. */
     BigDecimal balance(UUID accountId);
 

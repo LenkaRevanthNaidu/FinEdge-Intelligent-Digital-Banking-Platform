@@ -68,22 +68,36 @@ public class BankAccount {
     }
 
     public BigDecimal debit(BigDecimal amount) {
-        if (status == AccountStatus.FROZEN) {
-            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "ACCOUNT_FROZEN",
-                    "This account is frozen. Contact the bank.");
-        }
+        requireNotFrozen();
         return debitEvenIfFrozen(amount);
     }
 
     /** A freeze stops the customer, not the bank returning stolen money. The balance rule stays. */
     public BigDecimal debitEvenIfFrozen(BigDecimal amount) {
         requirePositive(amount);
+        requireCovers(amount);
+        balance = balance.subtract(amount);
+        return balance;
+    }
+
+    /** Throws what debit would throw, but takes nothing. */
+    public void requireCanDebit(BigDecimal amount) {
+        requireNotFrozen();
+        requireCovers(amount);
+    }
+
+    private void requireNotFrozen() {
+        if (status == AccountStatus.FROZEN) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "ACCOUNT_FROZEN",
+                    "This account is frozen. Contact the bank.");
+        }
+    }
+
+    private void requireCovers(BigDecimal amount) {
         if (!covers(amount)) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "INSUFFICIENT_FUNDS",
                     "The account balance is too low.");
         }
-        balance = balance.subtract(amount);
-        return balance;
     }
 
     /** The same rules as debit, for a caller that wants an answer instead of an error. */
@@ -97,12 +111,17 @@ public class BankAccount {
     }
 
     public BigDecimal credit(BigDecimal amount) {
+        requireCanCredit();
+        return creditEvenIfFrozen(amount);
+    }
+
+    /** Throws what credit would throw, but adds nothing. */
+    public void requireCanCredit() {
         if (status == AccountStatus.FROZEN) {
             // Does not say why, because the sender should not learn about another customer's account.
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "ACCOUNT_CANNOT_RECEIVE",
                     "The receiving account cannot accept money right now.");
         }
-        return creditEvenIfFrozen(amount);
     }
 
     public BigDecimal creditEvenIfFrozen(BigDecimal amount) {

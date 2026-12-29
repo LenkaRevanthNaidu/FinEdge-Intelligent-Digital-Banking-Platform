@@ -12,6 +12,7 @@ A portfolio **simulation** of a digital bank. It never touches real money or rea
 - [Day 4 lesson and interview questions: React](docs/DAY-4-LESSON.md)
 - [Daily bank job lesson: interest, overdue loans and late fees](docs/DAY-END-LESSON.md)
 - [Reversal lesson: undoing a wrong or stolen transfer](docs/REVERSALS-LESSON.md)
+- [One-time code lesson: a check before risky transfers](docs/OTP-LESSON.md)
 
 ## What you need
 
@@ -59,7 +60,7 @@ Use a private window for the second person, because all tabs of one browser shar
 2. As the administrator, add staff with the role *Bank employee* on **Users**, then assign the customer to them on **Customers**.
 3. As the bank employee, approve the documents on **KYC review**.
 4. As the customer, open an account. As the employee, deposit cash into it from **My customers**.
-5. As the customer, transfer money and apply for a loan. Add a *Loan officer* and a *Fraud analyst* to see their side. A transfer of ₹50,000 or more raises a fraud alert when Kafka runs.
+5. As the customer, transfer money and apply for a loan. A new beneficiary or a large amount asks for a one-time code, which the page shows as a simulated SMS. Add a *Loan officer* and a *Fraud analyst* to see their side. A transfer of ₹50,000 or more raises a fraud alert when Kafka runs.
 
 ## Try the API in Swagger
 
@@ -126,6 +127,7 @@ npx newman run docs/postman/FinEdge.postman_collection.json --working-dir docs/p
 | `GET /customers/{id}/accounts`, `PUT /accounts/{id}/status` | Assigned employee |
 | `GET`, `POST /beneficiaries`, `DELETE /beneficiaries/{id}` | Customer |
 | `POST /transfers` (needs an `Idempotency-Key` header) | Customer, from own accounts |
+| `POST /transfers/otp` (same key and body as the transfer that answered `OTP_REQUIRED`) | Customer, from own accounts |
 | `POST /deposits` (needs an `Idempotency-Key` header) | Assigned employee |
 | `GET /loans/products`, `POST /loans/quote` (EMI calculator) | Customer, loan officer |
 | `POST /loans`, `GET /loans`, `POST /loans/{id}/repayments/{number}/pay` | Customer |
@@ -141,4 +143,4 @@ npx newman run docs/postman/FinEdge.postman_collection.json --working-dir docs/p
 | `GET /day-end`, `POST /day-end/close` (closes bank days, also future ones while `DAY_END_SIMULATION` is on) | Admin |
 | `GET /admin/users`, `POST /admin/users`, `PUT /admin/users/{id}/status` | Admin |
 
-Loan products, fraud points and limits are in `application.yml`: 100,000 per transfer, 200,000 per account per day (India time) and 1,000,000 per deposit.
+Loan products, fraud points and limits are in `application.yml`: 100,000 per transfer, 200,000 per account per day (India time) and 1,000,000 per deposit. A one-time code is needed from 25,000 upwards, and for any amount in the first 24 hours after adding a beneficiary.

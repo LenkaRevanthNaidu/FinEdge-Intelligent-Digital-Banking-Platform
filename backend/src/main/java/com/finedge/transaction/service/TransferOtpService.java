@@ -1,0 +1,95 @@
+package com.finedge.transaction.service;
+
+import com.finedge.common.audit.AuditService;
+import com.finedge.common.error.ApiException;
+import com.finedge.transaction.domain.TransferOtp;
+import com.finedge.transaction.domain.TransferOtpRepository;
+import com.finedge.transaction.service.LedgerService.Movement;
+import java.math.BigDecimal;
+import java.security.SecureRandom;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Map;
+import java.util.Optional;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * One-time codes for risky transfers. The sender's account must already be locked, so two parallel
+ * guesses are counted one after the other.
+ */
+@Service
+class TransferOtpService {
+
+    private final TransferOtpRepository otps;
+    private final PasswordEncoder encoder;
+    private final AuditService audit;
+    private final TransactionProperties.Otp rules;
+    private final Clock clock;
+    private final SecureRandom random = new SecureRandom();
+
+    TransferOtpService(TransferOtpRepository otps, PasswordEncoder encoder, AuditService audit,
+                       TransactionProperties properties, Clock clock) {
+        this.otps = otps;
+        this.encoder = encoder;
+        this.audit = audit;
+        this.rules = properties.otp();
+        this.clock = clock;
+    }
+
+    /** Why this transfer needs a code, or empty. beneficiaryAddedAt is null between a customer's own accounts. */
+    Optional<String> reasonFor(BigDecimal amount, Instant beneficiaryAddedAt) {
+        if (beneficiaryAddedAt == null) {
+            return Optional.empty();
+        }
+        if (beneficiaryAddedAt.plus(rules.newBeneficiaryFor()).isAfter(clock.instant())) {
+            return Optional.of("you added this beneficiary recently");
+        }
+        if (amount.compareTo(rules.largeAmount()) >= 0) {
+            return Optional.of("the amount is large");
+        }
+        return Optional.empty();
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public SentCode send(Movement movement, String toAccountNumber) {
+        Instant now = clock.instant();
+        // Without this limit, three guesses per code would be endless guesses.
+        if (otps.countByFromAccountIdAndCreatedAtAfter(movement.fromAccountId(), now.minus(rules.maxCodesWindow()))
+                >= rules.maxCodes()) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "OTP_TOO_MANY",
+                    "Too many codes were sent. Wait " + rules.maxCodesWindow().toMinutes() + " minutes and try again.");
+        }
+        String code = "%06d".formatted(random.nextInt(1_000_000));
+        TransferOtp otp = otps.save(new TransferOtp(movement.userId(), movement.idempotencyKey(),
+                movement.fromAccountId(), movement.toAccountId(), movement.amount(), encoder.encode(code), now,
+                now.plus(rules.validFor())));
+        audit.record(movement.userId(), "TRANSFER_OTP_SENT", "TRANSFER_OTP", otp.getId(), Map.of());
+        // A real bank would hand this text to an SMS service here and never put it in the answer.
+        String sms = code + " is your FinEdge code to send Rs " + movement.amount().toPlainString()
+                + " to account ending " + toAccountNumber.substring(toAccountNumber.length() - 4)
+                + ". Never share it with anyone.";
+        return new SentCode(now.plus(rules.validFor()), rules.showCode() ? sms : null);
+    }
+
+    /** noRollbackFor: the failed attempt and its audit record must be saved although we throw. */
+    @Transactional(propagation = Propagation.MANDATORY, noRollbackFor = WrongOtpException.class)
+    public void use(Movement movement, String code) {
+        Instant now = clock.instant();
+        TransferOtp otp = otps.findFirstByUserIdAndIdempotencyKeyOrderByCreatedAtDesc(movement.userId(),
+                        movement.idempotencyKey())
+                .filter(sent -> sent.isUsable(now, rules.maxAttempts()))
+                .filter(sent -> sent.isFor(movement.fromAccountId(), movement.toAccountId(), movement.amount()))
+                .orElseThrow(() -> new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "OTP_EXPIRED",
+                        "There is no valid code for this transfer any more. Ask for a new one."));
+        if (!encoder.matches(code, otp.getCodeHash())) {
+            otp.addFailedAttempt();
+            audit.record(movement.userId(), "TRANSFER_OTP_WRONG", "TRANSFER_OTP", otp.getId(), Map.of());
+            throw new WrongOtpException(rules.maxAttempts() - otp.getFailedAttempts());
+        }
+        otp.markUsed(now);
+    }
+}

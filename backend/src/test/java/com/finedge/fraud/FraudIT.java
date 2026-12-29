@@ -46,7 +46,7 @@ class FraudIT extends BankingIT {
         Holder ravi = holder("0");
         String alertId = raiseAlert(asha, ravi);
         Employee analyst = newStaff("FRAUD_ANALYST");
-        addBeneficiary(ravi, asha.accountNumber());
+        addNewBeneficiary(ravi, asha.accountNumber());
         transfer(ravi, asha.accountNumber(), newKey(), "9000.00").andExpect(status().isCreated());
         setAccountStatus(ravi, "FROZEN");
 
@@ -112,7 +112,7 @@ class FraudIT extends BankingIT {
     }
 
     private String raiseAlert(Holder from, Holder to) throws Exception {
-        addBeneficiary(from, to.accountNumber()).andExpect(status().isCreated());
+        addNewBeneficiary(from, to.accountNumber()).andExpect(status().isCreated());
         transfer(from, to.accountNumber(), newKey(), "59000.00").andExpect(status().isCreated());
         eventually(() -> assertThat(alertCount(from)).isEqualTo(1));
         return jdbc.sql("select id::text from fraud_alerts where account_id = ?::uuid").param(from.accountId())

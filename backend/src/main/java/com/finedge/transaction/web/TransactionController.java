@@ -9,6 +9,7 @@ import com.finedge.transaction.service.MoneyMovementService.TransferCommand;
 import com.finedge.transaction.service.ReconciliationService;
 import com.finedge.transaction.service.ReconciliationService.ReconciliationReport;
 import com.finedge.transaction.service.ReversalService;
+import com.finedge.transaction.service.SentCode;
 import com.finedge.transaction.service.StatementService;
 import com.finedge.transaction.service.StatementService.StatementLine;
 import com.finedge.transaction.service.TransactionReceipt;
@@ -38,6 +39,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -51,7 +53,12 @@ class TransactionController {
             @NotNull UUID fromAccountId,
             @NotBlank @Pattern(regexp = "^[0-9]{12}$", message = "must be 12 digits") String toAccountNumber,
             @NotNull @Positive @Digits(integer = 15, fraction = 2) BigDecimal amount,
-            @Size(max = 140) String description) {
+            @Size(max = 140) String description,
+            @Pattern(regexp = "^[0-9]{6}$", message = "must be 6 digits") String otp) {
+
+        TransferCommand toCommand() {
+            return new TransferCommand(fromAccountId, toAccountNumber, twoDecimals(amount), clean(description));
+        }
     }
 
     record DepositRequest(
@@ -85,8 +92,17 @@ class TransactionController {
             @RequestHeader(IDEMPOTENCY_KEY) @Pattern(regexp = KEY_FORMAT) String idempotencyKey,
             @Valid @RequestBody TransferRequest request, Authentication authentication) {
         return respond(movements.transfer(CurrentUser.id(authentication), idempotencyKey,
-                new TransferCommand(request.fromAccountId(), request.toAccountNumber(), twoDecimals(request.amount()),
-                        clean(request.description()))));
+                request.toCommand(), request.otp()));
+    }
+
+    /** Called with the key and body of a transfer that answered OTP_REQUIRED. Also sends a new code. */
+    @PostMapping("/transfers/otp")
+    @PreAuthorize("hasAuthority('TRANSFER_CREATE')")
+    @ResponseStatus(HttpStatus.CREATED)
+    SentCode sendCode(
+            @RequestHeader(IDEMPOTENCY_KEY) @Pattern(regexp = KEY_FORMAT) String idempotencyKey,
+            @Valid @RequestBody TransferRequest request, Authentication authentication) {
+        return movements.sendCode(CurrentUser.id(authentication), idempotencyKey, request.toCommand());
     }
 
     @PostMapping("/transfers/{transferId}/reversals")

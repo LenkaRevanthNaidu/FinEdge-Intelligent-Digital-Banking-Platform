@@ -95,6 +95,13 @@ class AccountLedgerAdapter implements AccountDirectory, AccountPostings {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
+    public void requireCanMove(UUID fromAccountId, UUID toAccountId, BigDecimal amount) {
+        locked(fromAccountId).requireCanDebit(amount);
+        locked(toAccountId).requireCanCredit();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
     public BigDecimal balance(UUID accountId) {
         return locked(accountId).getBalance();
     }
