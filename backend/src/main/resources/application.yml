@@ -88,6 +88,7 @@ finedge:
     max-attempts: 5              # wrong tries per code
     resend-after: 1m
     max-per-day: 3               # per customer, so that nobody can flood a stranger's inbox
+    show-code: ${EMAIL_SHOW_CODE:true}   # demo: a dummy address can be confirmed on the screen. It never gets real mail
     max-per-day-for-all: 100     # Gmail allows about 500 mails a day in total
   password-reset:
     website-url: ${WEBSITE_URL:http://localhost:5173}   # the link in the mail starts with this
@@ -122,6 +123,7 @@ finedge:
     port: ${MAIL_PORT:}          # empty: 1025 for Mailpit, 587 for a real mail server
     username: ${MAIL_USERNAME:}  # these two are used only with a real MAIL_HOST
     password: ${MAIL_PASSWORD:}
+    bank-inbox: ${BANK_ALERT_EMAIL:}   # suspicious transfers, new KYC documents and staff logins. Empty: no such mails
     max-age: 24h                 # older events cause no mail, for example after Kafka was off for days
     attempts: 5                  # the first try and four retries, then the dead-letter topic
     retry-delay-ms: 30000

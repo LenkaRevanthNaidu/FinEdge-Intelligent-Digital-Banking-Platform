@@ -4,10 +4,17 @@ import com.finedge.auth.api.AuthEvents.CustomerLoggedIn;
 import com.finedge.auth.api.AuthEvents.EmailConfirmationRequested;
 import com.finedge.auth.api.AuthEvents.PasswordChanged;
 import com.finedge.auth.api.AuthEvents.PasswordResetRequested;
+import com.finedge.auth.api.AuthEvents.StaffLoggedIn;
 import com.finedge.auth.api.EmailCodes;
 import com.finedge.auth.api.PasswordResetLinks;
+import com.finedge.auth.api.UserEmails;
+import com.finedge.auth.api.UserEmails.Address;
 import com.finedge.common.messaging.EventEnvelope;
 import com.finedge.common.messaging.EventReader;
+import com.finedge.customer.api.CustomerDirectory;
+import com.finedge.customer.api.CustomerDirectory.CustomerSummary;
+import com.finedge.customer.api.CustomerEvents.KycSubmitted;
+import com.finedge.fraud.api.FraudEvents.FraudAlertRaised;
 import com.finedge.transaction.api.TransactionEvents.DepositCompleted;
 import com.finedge.transaction.api.TransactionEvents.InterestPaid;
 import com.finedge.transaction.api.TransactionEvents.TopUpCompleted;
@@ -24,6 +31,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -41,14 +49,19 @@ class EmailComposer {
     private final EmailCodes emailCodes;
     private final PasswordResetLinks resetLinks;
     private final TransferCodes transferCodes;
+    private final CustomerDirectory customers;
+    private final UserEmails emails;
     private final DateTimeFormatter time;
 
     EmailComposer(EventReader reader, EmailCodes emailCodes, PasswordResetLinks resetLinks,
-                  TransferCodes transferCodes, @Value("${finedge.transactions.bank-zone}") ZoneId bankZone) {
+                  TransferCodes transferCodes, CustomerDirectory customers, UserEmails emails,
+                  @Value("${finedge.transactions.bank-zone}") ZoneId bankZone) {
         this.reader = reader;
         this.emailCodes = emailCodes;
         this.resetLinks = resetLinks;
         this.transferCodes = transferCodes;
+        this.customers = customers;
+        this.emails = emails;
         this.time = DateTimeFormatter.ofPattern("d MMM yyyy, h:mm a z", Locale.ENGLISH).withZone(bankZone);
     }
 
@@ -58,6 +71,9 @@ class EmailComposer {
             case "EmailConfirmationRequested" -> List.of(confirmation(reader.data(event, EmailConfirmationRequested.class)));
             case "PasswordResetRequested" -> List.of(passwordReset(reader.data(event, PasswordResetRequested.class)));
             case "TransferCodeRequested" -> List.of(transferCode(reader.data(event, TransferCodeRequested.class)));
+            case "FraudAlertRaised" -> fraudAlert(reader.data(event, FraudAlertRaised.class));
+            case "KycSubmitted" -> List.of(kycSubmitted(event.occurredAt(), reader.data(event, KycSubmitted.class)));
+            case "StaffLoggedIn" -> List.of(staffLogin(event.occurredAt(), reader.data(event, StaffLoggedIn.class)));
             default -> messages(event).stream().map(EmailDraft::of).toList();
         };
     }
@@ -92,6 +108,53 @@ class EmailComposer {
                             "Type this code to send the money. It works for a few minutes and for this transfer only.",
                             details, "Never share the code. " + NOT_YOU);
                 }));
+    }
+
+    /** For the bank and not for the customer. An event from before the update does not know the accounts. */
+    private List<EmailDraft> fraudAlert(FraudAlertRaised alert) {
+        if (alert.fromAccountNumber() == null) {
+            return List.of();
+        }
+        Map<String, String> details = new LinkedHashMap<>();
+        details.put("Amount", money(alert.amount()));
+        details.put("From", nameOf(alert.customerUserId()) + ", account " + masked(alert.fromAccountNumber()));
+        details.put("To", nameOf(alert.receiverUserId()) + ", account " + masked(alert.toAccountNumber()));
+        details.put("Time", time.format(alert.transferredAt()));
+        details.put("Why", alert.reasons().stream().map(EmailComposer::readable).collect(Collectors.joining(", ")));
+        details.put("Risk score", alert.riskScore() + " of 100");
+        details.put("Reference", alert.transactionId().toString());
+        return List.of(EmailDraft.toTheBank(new EmailMessage("fraud-alert", null,
+                "Suspicious transfer of " + money(alert.amount()), "FinEdge flagged a transfer as suspicious.", details,
+                "The money has already moved. Log in to FinEdge as a fraud analyst to check it.")));
+    }
+
+    private EmailDraft kycSubmitted(Instant at, KycSubmitted kyc) {
+        Map<String, String> details = new LinkedHashMap<>();
+        details.put("Customer", nameOf(kyc.customerUserId()));
+        details.put("Time", time.format(at));
+        details.put("Reference", kyc.submissionId().toString());
+        return EmailDraft.toTheBank(new EmailMessage("kyc", null, "New KYC documents to review",
+                "A customer sent identity documents and waits for the review.", details,
+                "Log in to FinEdge to see them. An administrator assigns the customer, a bank employee reviews."));
+    }
+
+    private EmailDraft staffLogin(Instant at, StaffLoggedIn login) {
+        Map<String, String> details = new LinkedHashMap<>();
+        details.put("Login", emails.addressOf(login.userId()).map(Address::email).orElse("Unknown"));
+        details.put("Role", login.roles().stream().map(EmailComposer::readable).collect(Collectors.joining(", ")));
+        details.put("Time", time.format(at));
+        return EmailDraft.toTheBank(new EmailMessage("staff-login", null, "Staff login to FinEdge",
+                "Someone logged in with a staff account.", details,
+                "If nobody of the staff did this, disable the login on the Users page."));
+    }
+
+    private String nameOf(UUID userId) {
+        return customers.findByUserId(userId).map(CustomerSummary::fullName).orElse("Unknown");
+    }
+
+    /** NEW_BENEFICIARY becomes "new beneficiary". */
+    private static String readable(String code) {
+        return code.toLowerCase(Locale.ROOT).replace('_', ' ');
     }
 
     private List<EmailMessage> messages(EventEnvelope event) {

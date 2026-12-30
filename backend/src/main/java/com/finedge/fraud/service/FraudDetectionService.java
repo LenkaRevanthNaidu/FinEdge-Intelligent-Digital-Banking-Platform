@@ -61,6 +61,8 @@ public class FraudDetectionService {
                 assessment.reasons(), clock.instant()));
         audit.record(null, "FRAUD_ALERT_RAISED", "FRAUD_ALERT", alert.getId(), Map.of("score", assessment.score()));
         outbox.add(FraudEvents.TOPIC, transfer.senderCustomerId(), new FraudAlertRaised(alert.getId(),
-                transfer.senderUserId(), transfer.amount(), assessment.score()));
+                transfer.senderUserId(), transfer.amount(), assessment.score(), transfer.transactionId(),
+                transfer.fromAccountNumber(), transfer.receiverUserId(), transfer.toAccountNumber(),
+                transfer.completedAt(), assessment.reasons().stream().map(Enum::name).toList()));
     }
 }

@@ -44,6 +44,7 @@ public abstract class AbstractIT {
 
     protected static final String ADMIN_EMAIL = "admin@test.local";
     protected static final byte[] SAMPLE_PDF = "%PDF-1.4 simulated document".getBytes(StandardCharsets.US_ASCII);
+    protected static final String BANK_INBOX = "bank-inbox@test.local";
     protected static final String PASSWORD = "correct-horse-battery";
 
     private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>(
@@ -86,6 +87,7 @@ public abstract class AbstractIT {
         registry.add("finedge.security.refresh-cookie-secure", () -> "true");
         registry.add("finedge.mail.host", MAILPIT::getHost);
         registry.add("finedge.mail.port", () -> MAILPIT.getMappedPort(1025));
+        registry.add("finedge.mail.bank-inbox", () -> BANK_INBOX);
         registry.add("finedge.mail.retry-delay-ms", () -> "500");
         registry.add("finedge.email-confirmation.resend-after", () -> "0s");
         registry.add("finedge.email-confirmation.max-per-day-for-all", () -> "100000");

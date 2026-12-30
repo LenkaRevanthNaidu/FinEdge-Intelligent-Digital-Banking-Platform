@@ -49,6 +49,9 @@ public class User {
 
     private Instant emailConfirmedAt;
 
+    @Enumerated(EnumType.STRING)
+    private EmailChannel emailConfirmedBy;
+
     @ManyToMany
     @JoinTable(name = "user_roles",
             joinColumns = @JoinColumn(name = "user_id"),
@@ -94,12 +97,14 @@ public class User {
         return failedLoginAttempts > 0 || lockedUntil != null;
     }
 
-    public boolean isEmailConfirmed() {
-        return emailConfirmedAt != null;
+    /** Null until the customer has typed a code. */
+    public EmailChannel getEmailConfirmedBy() {
+        return emailConfirmedBy;
     }
 
-    public void confirmEmail(Instant now) {
+    public void confirmEmail(EmailChannel channel, Instant now) {
         this.emailConfirmedAt = now;
+        this.emailConfirmedBy = channel;
     }
 
     /** Also ends a lock after wrong passwords. Load the user with findForUpdate first. */

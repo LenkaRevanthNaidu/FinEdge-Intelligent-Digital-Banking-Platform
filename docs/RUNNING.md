@@ -57,7 +57,7 @@ Open <http://localhost:5173>. The administrator's login is in your `.env` file. 
 
 **The AI assistant** writes its answers with a free Groq key in `.env`. Without one it only shows the matching policy text. The [assistant lesson](ASSISTANT-LESSON.md) shows how to get the key.
 
-**Mails** after a login and when money moves go to Mailpit, a test inbox at <http://localhost:8025>. Nothing leaves your computer. The [email lesson](EMAIL-LESSON.md) shows how to send real ones through Gmail, to customers who confirmed their address.
+**Mails** after a login and when money moves go to Mailpit, a test inbox at <http://localhost:8025>. Nothing leaves your computer. The [email lesson](EMAIL-LESSON.md) shows how to send real ones through Gmail, to customers who confirmed their address, and to the bank's own inbox (`BANK_ALERT_EMAIL`).
 
 **Short of memory?** `docker compose up -d --wait postgres` is enough. Without Kafka, events wait in the database, so fraud alerts, notifications and mails arrive once Kafka runs. Without Redis, summaries come from the database.
 
@@ -86,11 +86,11 @@ Open <http://localhost:8080/swagger-ui.html>.
 
 ```bash
 cd backend
-./mvnw test      # 75 fast tests, no Docker needed
-./mvnw verify    # also 157 integration tests against a real PostgreSQL, Kafka, Redis and Mailpit, needs Docker
+./mvnw test      # 78 fast tests, no Docker needed
+./mvnw verify    # also 162 integration tests against a real PostgreSQL, Kafka, Redis and Mailpit, needs Docker
 
 cd ../frontend
-npm test         # 51 tests, no backend needed
+npm test         # 53 tests, no backend needed
 npm run lint
 ```
 

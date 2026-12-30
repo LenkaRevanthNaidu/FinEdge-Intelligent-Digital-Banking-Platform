@@ -14,6 +14,7 @@ import static org.mockito.Mockito.when;
 
 import com.finedge.auth.api.UserEmails;
 import com.finedge.auth.api.UserEmails.Address;
+import com.finedge.common.mail.MailProperties;
 import com.finedge.common.messaging.EventEnvelope;
 import com.finedge.common.messaging.ProcessedEvents;
 import java.time.Clock;
@@ -54,23 +55,23 @@ class EmailNotifierTest {
     void aTransferBetweenTwoCustomers() {
         lenient().when(composer.compose(any())).thenReturn(List.of(EmailDraft.of(mail("debit", SENDER)),
                 EmailDraft.of(mail("credit", RECEIVER))));
-        lenient().when(emails.addressOf(SENDER)).thenReturn(Optional.of(new Address("me@example.com", true)));
-        lenient().when(emails.addressOf(RECEIVER)).thenReturn(Optional.of(new Address("stranger@example.com", false)));
+        lenient().when(emails.addressOf(SENDER)).thenReturn(Optional.of(new Address("me@bank-customer.in", true)));
+        lenient().when(emails.addressOf(RECEIVER)).thenReturn(Optional.of(new Address("stranger@bank-customer.in", false)));
         lenient().when(processed.markFirstTime(anyString(), any())).thenReturn(true);
     }
 
     @Test
     void theTestInboxTakesEveryMail() {
         notifier(settings(true, "")).handle(EVENT);
-        verify(sender).send(eq("me@example.com"), any());
-        verify(sender).send(eq("stranger@example.com"), any());
+        verify(sender).send(eq("me@bank-customer.in"), any());
+        verify(sender).send(eq("stranger@bank-customer.in"), any());
     }
 
     @Test
     void aRealMailServerReachesOnlyConfirmedAddresses() {
         notifier(settings(true, "smtp.gmail.com")).handle(EVENT);
-        verify(sender).send(eq("me@example.com"), any());
-        verify(sender, never()).send(eq("stranger@example.com"), any());
+        verify(sender).send(eq("me@bank-customer.in"), any());
+        verify(sender, never()).send(eq("stranger@bank-customer.in"), any());
     }
 
     @Test
@@ -78,7 +79,25 @@ class EmailNotifierTest {
         when(composer.compose(EVENT)).thenReturn(List.of(new EmailDraft("confirmation", RECEIVER, false,
                 () -> Optional.of(mail("confirmation", RECEIVER)))));
         notifier(settings(true, "smtp.gmail.com")).handle(EVENT);
-        verify(sender).send(eq("stranger@example.com"), any());
+        verify(sender).send(eq("stranger@bank-customer.in"), any());
+    }
+
+    @Test
+    void aFraudMailGoesOnlyToTheInboxInTheSettings() {
+        when(composer.compose(EVENT)).thenReturn(List.of(EmailDraft.toTheBank(mail("fraud-alert", null))));
+        notifier(settings(true, "smtp.gmail.com")).handle(EVENT);
+        verifyNoInteractions(sender);
+        notifier(settings(true, "smtp.gmail.com", " inbox@bank-customer.in ")).handle(EVENT);
+        verify(sender).send(eq("inbox@bank-customer.in"), any());
+        verifyNoInteractions(emails);
+    }
+
+    @Test
+    void addressesForExamplesAndTestsNeverGetRealMail() {
+        MailProperties real = settings(true, "smtp.gmail.com");
+        assertThat(List.of("a@example.com", "a@Example.ORG", "a@mail.example.net", "a@shop.test", "a@x.invalid",
+                "admin@finedge.local")).noneMatch(real::canReach).allMatch(settings(true, "")::canReach);
+        assertThat(List.of("a@gmail.com", "a@myexample.com", "a@latest.com", "test@contest.in")).allMatch(real::canReach);
     }
 
     @Test
@@ -90,15 +109,15 @@ class EmailNotifierTest {
 
     @Test
     void aFailedMailDoesNotStopTheOtherOneAndIsReported() {
-        doThrow(new MailSendException("refused")).when(sender).send(eq("me@example.com"), any());
+        doThrow(new MailSendException("refused")).when(sender).send(eq("me@bank-customer.in"), any());
         EmailNotifier notifier = notifier(settings(true, ""));
         assertThatThrownBy(() -> notifier.handle(EVENT)).isInstanceOf(MailSendException.class);
-        verify(sender).send(eq("stranger@example.com"), any());
+        verify(sender).send(eq("stranger@bank-customer.in"), any());
     }
 
     @Test
     void gmailSettingsAloneSendNothingToGmail() {
-        MailProperties onlyLogin = new MailProperties(true, "", null, "me@example.com", "abcd efgh\u00a0ijkl",
+        MailProperties onlyLogin = new MailProperties(true, "", null, "me@bank-customer.in", "abcd efgh\u00a0ijkl", "",
                 Duration.ofHours(24));
         assertThat(onlyLogin.testInbox()).isTrue();
         assertThat(onlyLogin.port()).isEqualTo(1025);
@@ -112,7 +131,11 @@ class EmailNotifierTest {
     }
 
     private static MailProperties settings(boolean enabled, String host) {
-        return new MailProperties(enabled, host, null, "bank@example.com", "secret",
+        return settings(enabled, host, "");
+    }
+
+    private static MailProperties settings(boolean enabled, String host, String bankInbox) {
+        return new MailProperties(enabled, host, null, "bank@example.com", "secret", bankInbox,
                 Duration.ofHours(24));
     }
 

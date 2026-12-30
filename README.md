@@ -72,12 +72,12 @@ The AI assistant needs a free Groq key to write answers, and "Add money" needs f
 
 ```bash
 cd backend
-./mvnw test      # 75 fast tests, no Docker needed
-./mvnw verify    # also 157 integration tests with a real PostgreSQL, Kafka, Redis and Mailpit, needs Docker
+./mvnw test      # 78 fast tests, no Docker needed
+./mvnw verify    # also 162 integration tests with a real PostgreSQL, Kafka, Redis and Mailpit, needs Docker
 
 cd ../frontend
 npm ci
-npm test         # 51 tests
+npm test         # 53 tests
 ```
 
 GitHub runs all of them on every pull request, starts the whole bank in Docker and installs the Helm chart on a small Kubernetes cluster. After a merge it publishes both images.
@@ -90,7 +90,7 @@ GitHub runs all of them on every pull request, starts the whole bank in Docker a
 | AWS | [Designed and priced](docs/AWS-LESSON.md), nothing created. The commands ran against an imitation of AWS only |
 | Kubernetes | Tested on Kind, a practice cluster on one machine. Never on several machines |
 | Razorpay | Tested with a stand-in, not yet with a completed payment in Razorpay's test mode |
-| Mails through Gmail | Tested with a test inbox and an imitation of a mail server, not confirmed with Gmail itself |
+| Mails through Gmail | Arrived through a real Gmail account on the author's PC. The automatic tests use a test inbox, not Gmail |
 | SonarQube | Scanned with a local server. The scan on GitHub is built but not switched on |
 | Spring Boot 3.5 | Its free support ended in June 2026. Upgrade before any public use |
 

@@ -1,5 +1,6 @@
 package com.finedge.notification.service;
 
+import com.finedge.common.mail.MailProperties;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import java.io.UnsupportedEncodingException;

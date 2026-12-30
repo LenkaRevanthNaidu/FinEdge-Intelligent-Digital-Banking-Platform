@@ -13,10 +13,13 @@ Written for someone who knows Laravel. Backend paths are under `backend/src/main
 | A forgotten password | The user: a link to choose a new one, then *password was changed* |
 | A risky transfer | The sender: the one-time code, if the address is confirmed |
 | Cash deposit, Razorpay top-up, savings interest | The customer: *credited* |
+| A transfer is flagged as suspicious | The bank's inbox: who sent how much to whom, and why |
+| A customer sends KYC documents | The bank's inbox: the name only, no identity number |
+| An admin, employee, loan officer or fraud analyst logs in | The bank's inbox: which login and role |
 
 Each mail about money has the amount, the last 4 digits of the account, the time in India and the reference. No mail has a password or a whole account number, and a code is never in the subject. A mail can be read by others, so it says only what is needed.
 
-Staff logins and loan payments cause no mail. Loan payments still give a message inside the app.
+The bank's inbox is `BANK_ALERT_EMAIL` in `.env`. Without it, the last three mails do not exist. Loan payments and decisions about KYC, loans and frozen accounts cause no mail, only a message inside the app.
 
 ## 2. See it work with the test inbox
 
@@ -63,7 +66,41 @@ Anybody can type any address at registration. Our test customers have invented o
 
 The test inbox shows all mails, also those to unconfirmed addresses. Follow it in `EmailConfirmationService`. Laravel has the same idea: `MustVerifyEmail`.
 
-## 5. Forgot password
+## 5. A demo with a dummy address
+
+An invented address has no inbox, so its code can never be read. For a demo, the card on the profile page has a second button, **Show code on screen (demo)**. The customer types the code, and the profile says *confirmed for the demo only*.
+
+The step can be shown, but **a code on the screen proves nothing about the address.** So the database remembers how each address was confirmed, in `users.email_confirmed_by`:
+
+| Value | The code came | Real mails? |
+|---|---|---|
+| `MAIL` | through a real mail server | Yes |
+| `TEST_INBOX` | through Mailpit | No. With Mailpit, nothing is real anyway |
+| `SCREEN` | on the page | No. The transfer code also stays on the screen |
+
+`TEST_INBOX` closes a hole. You confirm `customer@gmail.com` in Mailpit today and switch to Gmail tomorrow. Without this value, a stranger would get the bank mails. Everybody who confirmed before this change counts as `TEST_INBOX`, because nobody had written down the way. **So after switching to Gmail, confirm once more on the profile page.**
+
+A customer with a demo confirmation can still ask for a real code and then gets the mails. `ConfirmedEmails` is the one place with this rule.
+
+`EMAIL_SHOW_CODE=false` in `.env` removes the button for a real system, and the backend refuses the request too. Addresses that are reserved for examples, such as `@example.com`, never get real mail, not even a code.
+
+## 6. The bank's own inbox
+
+```
+BANK_ALERT_EMAIL=the.bank@gmail.com
+```
+
+It needs no confirmation, because only the owner of the server can write in `.env`. Try all three:
+
+| Mail | How to cause it |
+|---|---|
+| Staff login | Log in as admin, employee, loan officer or fraud analyst |
+| New KYC documents | A customer without KYC sends the form on **Profile and KYC** |
+| Suspicious transfer | Send ₹50,000 or more to another customer. It needs the one-time code |
+
+The events are `StaffLoggedIn`, `KycSubmitted` and `FraudAlertRaised`. `KycSubmitted` holds only ids. The mails have no link and no whole account number, and the details stay behind the login.
+
+## 7. Forgot password
 
 ```
 POST /auth/password-reset           always 202, for a known and an unknown address
@@ -85,7 +122,7 @@ The link goes only to a **confirmed** address. Who never confirmed it cannot res
 
 The code is in `PasswordResetService`.
 
-## 6. The transfer code by mail
+## 8. The transfer code by mail
 
 Until now the page showed the one-time code itself, which proves nothing. Now it goes to the confirmed address, and the page only says where. Customers without a confirmed address still see the simulated SMS, so that the test logins keep working.
 
@@ -95,13 +132,13 @@ The mail names the amount and the receiver, so the customer notices when somebod
 
 **Kafka must run**, because this code travels through it. Without Kafka, a customer with a confirmed address gets no code and cannot make a risky transfer.
 
-## 7. Follow one transfer
+## 9. Follow one transfer
 
 ```
 MoneyMovementService        money moves, TransferCompleted goes into the outbox: one transaction
 OutboxRelay                 sends the event to Kafka
 EmailListener               its own consumer group, finedge-emails
-  → EmailNotifier           too old? confirmed? already sent?
+  → EmailNotifier           too old? confirmed? reserved? already sent?
       → EmailComposer       one event becomes two mails
       → UserEmails          asks the auth module for the address
       → EmailSender         SMTP to Mailpit or Gmail
@@ -109,7 +146,7 @@ EmailListener               its own consumer group, finedge-emails
 
 The transfer is finished before the first mail starts. If the mail server is down, the event goes to the retry topic. It is tried again 4 times, 30 seconds apart, and then waits in the dead-letter topic `.email-dlt`.
 
-## 8. Four decisions worth explaining
+## 10. Four decisions worth explaining
 
 | Problem | Solution |
 |---|---|
@@ -120,7 +157,7 @@ The transfer is finished before the first mail starts. If the mail server is dow
 
 One gap remains: if the server stops after Gmail took the mail and before the mark is saved, the mail is sent twice. SMTP cannot take part in a database transaction. This is "at least once", and one mail too many is better than one too few.
 
-## 9. Laravel to Spring
+## 11. Laravel to Spring
 
 | Laravel | Here |
 |---|---|
@@ -134,7 +171,7 @@ One gap remains: if the server stops after Gmail took the mail and before the ma
 | `Password::sendResetLink()`, `Password::reset()`, `password_reset_tokens` | `PasswordResetService`, `password_resets` |
 | `Mail::fake()` | Mockito in `EmailNotifierTest`, a real Mailpit in `EmailIT` |
 
-## 10. Interview questions
+## 12. Interview questions
 
 **Why not send the mail inside the transfer?** A mail server can take seconds or be down. The customer would wait, and an exception could undo the transfer. A mail also cannot be rolled back: if the transfer fails after the mail, the customer reads about money that never moved.
 
@@ -146,22 +183,24 @@ One gap remains: if the server stops after Gmail took the mail and before the ma
 
 **What would a real bank change?** It would use a mail service such as Amazon SES with its own domain, set up SPF, DKIM and DMARC so that others cannot fake its mails, handle bounces, and let customers choose some of the mails. Gmail is for small numbers only, about 500 a day.
 
+**You show the code on the screen. Is that not useless?** For proving the address, yes, and the program knows it. It is only for demos: the address is marked, gets no real mail, and a setting switches it off. Real mails need a code that reached the inbox.
+
 **How do you build "forgot password" safely?** Same answer for every address, a long random token, only its hash in the database, a short life, one use, and all sessions end afterwards. A second mail tells the owner that the password was changed.
 
 **Why SHA-256 for the token and BCrypt for the 6-digit code?** Nobody can try 2²⁵⁶ tokens, so a fast hash is enough, and it can be found with an index. A code has only a million values, so a thief with the database could try them all. BCrypt slows that down.
 
 **Why is there no link in the mails about logins and money?** Fake bank mails live from links to fake login pages. FinEdge sends a link only when the customer just asked for one.
 
-## 11. What was tested
+## 13. What was tested
 
-- Automatic tests with a real Kafka and a real Mailpit: login, wrong password, staff login, debit and credit, and a mail server that refuses mails for a while.
+- Automatic tests with a real Kafka and a real Mailpit: login, wrong password, debit and credit, the three mails to the bank's inbox, a demo confirmation, and a mail server that refuses mails for a while.
 - Confirming an address, wrong codes, parallel guesses, a reset link used by 4 requests at once, and a transfer with the code from the mail.
 - In a browser: register, confirm, forgot password, new password, log in.
 - The running app, with Mailpit stopped and started again, and with Kafka, Redis and Mailpit off.
 - The path for a real mail server, against an imitation of Gmail that demands TLS and a password.
-- **Not tested: Gmail itself.** That needs your own app password.
+- Gmail itself: mails arrived on the author's PC, tried by hand. **No automatic test uses Gmail**, and not every kind of mail was checked there.
 
-## 12. If no mail arrives
+## 14. If no mail arrives
 
 | What you see | What to do |
 |---|---|

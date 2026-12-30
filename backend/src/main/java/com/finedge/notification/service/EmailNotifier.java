@@ -2,6 +2,7 @@ package com.finedge.notification.service;
 
 import com.finedge.auth.api.UserEmails;
 import com.finedge.auth.api.UserEmails.Address;
+import com.finedge.common.mail.MailProperties;
 import com.finedge.common.messaging.EventEnvelope;
 import com.finedge.common.messaging.ProcessedEvents;
 import java.time.Clock;
@@ -62,20 +63,31 @@ public class EmailNotifier {
     }
 
     private void deliver(EventEnvelope event, EmailDraft draft) {
-        Optional<Address> address = emails.addressOf(draft.userId());
+        Optional<String> address = draft.isForTheBank()
+                ? Optional.of(properties.bankInbox()).filter(inbox -> !inbox.isEmpty()) : customerAddress(draft);
         if (address.isEmpty()) {
             return;
         }
-        if (draft.needsConfirmedAddress() && !address.get().confirmed() && !properties.testInbox()) {
-            log.info("No mail for user {}: the email address is not confirmed", draft.userId());
+        if (!properties.canReach(address.get())) {
+            log.info("No {} mail: the address is reserved for examples and tests", draft.part());
             return;
         }
         // Each mail has its own mark and its own transaction. If the second mail of a transfer fails, the
         // retry does not repeat the first one. A failed send rolls its mark back.
         transaction.executeWithoutResult(status -> {
             if (processed.markFirstTime(CONSUMER + "-" + draft.part(), event.id())) {
-                draft.message().get().ifPresent(message -> sender.send(address.get().email(), message));
+                draft.message().get().ifPresent(message -> sender.send(address.get(), message));
             }
         });
+    }
+
+    private Optional<String> customerAddress(EmailDraft draft) {
+        Optional<Address> address = emails.addressOf(draft.userId());
+        if (address.isPresent() && draft.needsConfirmedAddress() && !address.get().confirmed()
+                && !properties.testInbox()) {
+            log.info("No mail for user {}: the email address is not confirmed", draft.userId());
+            return Optional.empty();
+        }
+        return address.map(Address::email);
     }
 }

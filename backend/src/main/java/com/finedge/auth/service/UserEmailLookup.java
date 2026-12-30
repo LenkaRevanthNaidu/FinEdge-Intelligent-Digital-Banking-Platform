@@ -11,14 +11,16 @@ import org.springframework.transaction.annotation.Transactional;
 class UserEmailLookup implements UserEmails {
 
     private final UserRepository users;
+    private final ConfirmedEmails confirmed;
 
-    UserEmailLookup(UserRepository users) {
+    UserEmailLookup(UserRepository users, ConfirmedEmails confirmed) {
         this.users = users;
+        this.confirmed = confirmed;
     }
 
     @Override
     @Transactional(readOnly = true)
     public Optional<Address> addressOf(UUID userId) {
-        return users.findById(userId).map(user -> new Address(user.getEmail(), user.isEmailConfirmed()));
+        return users.findById(userId).map(user -> new Address(user.getEmail(), confirmed.isConfirmed(user)));
     }
 }
