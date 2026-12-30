@@ -69,14 +69,18 @@
 - [x] Mails after a login and when money moves, through Kafka, only to addresses that the customer confirmed with a code ([lesson](EMAIL-LESSON.md))
 - [x] Forgot password: a link by mail, once, for a short time
 - [x] Transfer code by mail for customers with a confirmed address
-- [ ] Final docs, interview notes
+- [x] Final README and [interview notes](INTERVIEW-NOTES.md)
+
+## Planned, not started
+- [ ] A public link, after safety changes such as separate staff passwords and limits on login and sign-up
+- [ ] Running on AWS
 
 ## Cut first if time runs out
 Charts, role-editing screens, SNS/SQS code. **Never cut:** ledger correctness, permission checks, transfer tests.
 
-## Known gaps after the Day 4 website
+## Known gaps
 - An administrator chooses a role when adding staff. Roles and permissions cannot be edited.
-- The assistant was tested with a real 3B model through Ollama and with a stand-in for Groq, but not yet with a Groq key.
+- The assistant answered with sources through a real Groq key, but the 20-question quality test ran only on the same model hosted by us, not on Groq.
 - The assistant can name the right source and still read it wrongly, above all with a small model. The source is shown so that the customer can check.
 - The assistant hides numbers and emails in a question, but not names or addresses. It does not calculate an EMI.
 - The full browser walk through all five roles was run by script on 28 Dec 2026, but that script is not in the repository.

@@ -280,7 +280,7 @@ Together that is well over $250 a month, which is why it stays a table.
 
 **The code is ready for some of it.** The database address, Kafka and Redis come from environment variables, so RDS needs new settings and no new code. KYC files go through the interface `DocumentStorage`, so S3 needs one new class. That is the idea behind Laravel's `Storage` facade.
 
-**SQS, SNS or Kafka?** SQS gives each message to one worker and then deletes it. SNS copies a message to many receivers. Kafka keeps events in order, and several consumer groups can read them, even again later. FinEdge has two groups, fraud and notifications, reading the same events. On AWS, SNS in front of two SQS queues could do that too, without the replay and without a server to run.
+**SQS, SNS or Kafka?** SQS gives each message to one worker and then deletes it. SNS copies a message to many receivers. Kafka keeps events in order, and several consumer groups can read them, even again later. FinEdge has three groups, fraud, notifications and mails, reading the same events. On AWS, SNS in front of three SQS queues could do that too, without the replay and without a server to run.
 
 **Deploying from GitHub.** A job after `publish` would ask AWS for temporary keys through **OIDC**: GitHub signs a note saying "this is a run on `main` of this repository", and an IAM role trusts exactly that note. No AWS key is stored in GitHub. Because our repository was created after 15 July 2026, the note [contains id numbers too](https://docs.github.com/en/actions/reference/security/oidc), `repo:OWNER@OWNER-ID/REPO@REPO-ID:ref:refs/heads/main`. Many older tutorials show the form without them, which would not match.
 

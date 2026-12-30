@@ -8,22 +8,21 @@ One Spring Boot application, split into modules that talk through small public i
 flowchart LR
     UI["React UI"] -->|REST + JWT| API
     subgraph API["Spring Boot application"]
-        AUTH["auth (built)"] -->|CustomerOnboarding| CUST["customer and KYC (built)"]
-        TXN["transaction and ledger (built)"] -->|"AccountDirectory, AccountPostings"| ACC["account (built)"]
+        AUTH["auth"] -->|CustomerOnboarding| CUST["customer and KYC"]
+        TXN["transaction and ledger"] -->|"AccountDirectory, AccountPostings"| ACC["account"]
         ACC -->|CustomerDirectory| CUST
         TXN -->|CustomerDirectory| CUST
-        LOAN["loan (built)"] -->|LoanPostings| TXN
-        PAY["payment (built)"] -->|TopUpPostings| TXN
+        LOAN["loan"] -->|LoanPostings| TXN
+        PAY["payment"] -->|TopUpPostings| TXN
         PAY -->|LoanInstalments| LOAN
-        DAY["dayend (built)"] -->|LoanCollections| LOAN
+        DAY["dayend"] -->|LoanCollections| LOAN
         DAY -->|InterestPostings| TXN
-        FRAUD["fraud (built)"] -->|AccountFreezing| ACC
+        FRAUD["fraud"] -->|AccountFreezing| ACC
         FRAUD -->|TransferHistory| TXN
-        NOTE["notification (built)"]
-        AI["assistant (built)"] -->|"OwnAccounts, read only"| ACC
+        NOTE["notification"]
+        AI["assistant"] -->|"OwnAccounts, read only"| ACC
         AI -->|"OwnTransactions, read only"| TXN
         AI -->|"OwnLoans, read only"| LOAN
-        ADM["admin and reporting (Day 5)"]
     end
     API --> PG[("PostgreSQL + pgvector")]
     ACC -->|cached summaries| REDIS[("Redis")]
