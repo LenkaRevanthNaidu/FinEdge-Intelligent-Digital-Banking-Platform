@@ -1,0 +1,53 @@
+# Every setting you may change. Give another value with --set or with your own file and -f.
+# No password belongs here, because Git keeps this file. They are in the Secret named below.
+
+# Made from the same .env as Docker Compose:
+#   kubectl create secret generic finedge-env --from-env-file=.env
+secretName: finedge-env
+
+# The version of both images, for example sha-998d702. Empty: appVersion in Chart.yaml
+imageTag: ""
+imagePullPolicy: IfNotPresent    # a sha- tag never changes, so one download is enough
+imagePullSecrets: []             # for a private registry, for example [{ name: ghcr }]
+
+# requests: what Kubernetes keeps free for a pod. limits: a pod that uses more memory is stopped and restarted.
+backend:
+  image: ghcr.io/lenkarevanthnaidu/finedge-backend
+  replicas: 1
+  resources:
+    requests: { cpu: 250m, memory: 512Mi }   # 250m is a quarter of a processor core
+    limits: { memory: 640Mi }                # no CPU limit: it would only make the start slower
+  documents:                     # the disk for KYC documents
+    size: 1Gi
+    # One machine at a time. Copies of the backend on several machines need ReadWriteMany, or S3 instead of a disk.
+    accessMode: ReadWriteOnce
+
+frontend:
+  image: ghcr.io/lenkarevanthnaidu/finedge-frontend
+  replicas: 1
+  resources:
+    requests: { cpu: 25m, memory: 16Mi }
+    limits: { memory: 64Mi }
+
+postgres:
+  image: pgvector/pgvector:pg16
+  storage: 2Gi
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { memory: 512Mi }
+
+# The bank works without the next two. enabled: false saves about 300 MB
+kafka:
+  enabled: true
+  image: apache/kafka-native:3.9.2
+  storage: 1Gi
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 384Mi }
+
+redis:
+  enabled: true
+  image: redis:7.4-alpine
+  resources:
+    requests: { cpu: 25m, memory: 32Mi }
+    limits: { memory: 64Mi }

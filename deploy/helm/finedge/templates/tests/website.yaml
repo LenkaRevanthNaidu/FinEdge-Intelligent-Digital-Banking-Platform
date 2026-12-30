@@ -1,0 +1,31 @@
+# "helm test finedge" starts this pod once, inside the cluster. It uses the backend image because that has curl.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ .Release.Name }}-test
+  labels: {{- include "finedge.labels" (list . "test") | nindent 4 }}
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  {{- include "finedge.pod" . | nindent 2 }}
+  restartPolicy: Never
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+  containers:
+    - name: test
+      image: {{ .Values.backend.image }}:{{ include "finedge.tag" . }}
+      imagePullPolicy: {{ .Values.imagePullPolicy }}
+      env:
+        - { name: SITE, value: "http://{{ .Release.Name }}-frontend:8080" }
+      command:
+        - bash
+        - -ec
+        - |
+          curl -fsS "$SITE/" | grep -q '<div id="root">'
+          echo "The website answers."
+          # Through nginx to Spring Boot. Without a login the right answer is 401.
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$SITE/api/v1/accounts")" = 401
+          echo "The API answers and asks for a login."
+      {{- include "finedge.locked" . | nindent 6 }}

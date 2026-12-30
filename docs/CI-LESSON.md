@@ -26,7 +26,7 @@ An **action** (`uses: actions/checkout@v6`) is a ready-made step, like a Compose
 |---|---|---|
 | Backend tests | `./mvnw verify` | Broken bank rules, SQL, security, Kafka events |
 | Website checks | `npm ci`, lint, tests, build | Broken pages, unused code, a build that fails |
-| Docker images | Builds both images, starts all five containers, calls the website and the API | An image that builds but does not start |
+| Docker images | Builds both images, starts all five containers, calls the website and the API. Then installs the same images in a small Kubernetes cluster ([lesson](KUBERNETES-LESSON.md)) | An image that builds but does not start, a broken Helm chart |
 
 They are the same commands you run on your PC. A check that exists only on GitHub is hard to repair.
 

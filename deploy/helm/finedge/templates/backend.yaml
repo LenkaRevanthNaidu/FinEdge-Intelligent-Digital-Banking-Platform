@@ -1,0 +1,96 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-backend
+  labels: {{- include "finedge.labels" (list . "backend") | nindent 4 }}
+spec:
+  replicas: {{ .Values.backend.replicas }}
+  selector:
+    matchLabels: {{- include "finedge.selector" (list . "backend") | nindent 6 }}
+  strategy:
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }   # start the new pod first, then stop the old one
+  template:
+    metadata:
+      labels: {{- include "finedge.labels" (list . "backend") | nindent 8 }}
+      annotations:
+        # Pods read a ConfigMap only when they start. A new checksum is a changed pod, so Kubernetes replaces it.
+        checksum/config: {{ include (print $.Template.BasePath "/config.yaml") . | sha256sum }}
+    spec:
+      {{- include "finedge.pod" . | nindent 6 }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000            # this group may write to the disk
+      # Compose has depends_on. Kubernetes starts everything at once, so wait here for the database.
+      initContainers:
+        - name: wait-for-postgres
+          image: {{ .Values.postgres.image }}
+          # -U, because user 1000 has no name in this image and pg_isready would give up without asking.
+          command: ["sh", "-c", "until pg_isready -h \"$DB_HOST\" -p \"$DB_PORT\" -U postgres; do sleep 1; done"]
+          envFrom:
+            - configMapRef: { name: {{ .Release.Name }}-backend }
+          resources:
+            limits: { memory: 32Mi }
+          {{- include "finedge.locked" . | nindent 10 }}
+      containers:
+        - name: backend
+          image: {{ .Values.backend.image }}:{{ include "finedge.tag" . }}
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          envFrom:               # the later one wins, so DB_HOST=localhost in .env does no harm
+            - secretRef: { name: {{ .Values.secretName }} }
+            - configMapRef: { name: {{ .Release.Name }}-backend }
+          ports:
+            - { name: http, containerPort: 8080 }
+          # Has it started? The other two wait for this one. Up to 5 minutes on a slow computer.
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 3
+            failureThreshold: 100
+          # Can it serve? If not, it gets no requests, but it keeps running.
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          # Is it stuck? Then Kubernetes restarts it. It does not look at the database on purpose:
+          # restarting the backend does not repair PostgreSQL.
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 6
+          # Keep serving for a moment until everyone knows that this pod is leaving.
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }
+          resources: {{- toYaml .Values.backend.resources | nindent 12 }}
+          {{- include "finedge.locked" . | nindent 10 }}
+          volumeMounts:
+            - { name: documents, mountPath: /data/kyc }
+      volumes:
+        - name: documents
+          persistentVolumeClaim: { claimName: {{ .Release.Name }}-documents }
+      terminationGracePeriodSeconds: 45   # Spring gets up to 30 seconds to finish open requests
+---
+# One fixed name and address for all backend pods. It shares the requests between them.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-backend
+  labels: {{- include "finedge.labels" (list . "backend") | nindent 4 }}
+spec:
+  selector: {{- include "finedge.selector" (list . "backend") | nindent 4 }}
+  ports:
+    - { name: http, port: 8080, targetPort: http }
+---
+# "Please give me a disk." The cluster decides where it comes from.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ .Release.Name }}-documents
+  labels: {{- include "finedge.labels" (list . "backend") | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep    # helm uninstall leaves the customers' documents alone
+spec:
+  accessModes: [{{ .Values.backend.documents.accessMode }}]
+  resources:
+    requests: { storage: {{ .Values.backend.documents.size }} }

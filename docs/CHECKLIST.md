@@ -61,7 +61,7 @@
 - [x] GitHub Actions: tests, website checks and Docker images on every pull request ([lesson](CI-LESSON.md))
 - [x] Continuous delivery: tested images published to GitHub's registry after every merge ([lesson](CD-LESSON.md))
 - [ ] SonarQube
-- [ ] Kubernetes manifests, Helm chart, run on Kind
+- [x] Helm chart for Kubernetes, run on Kind: crash, update, rollback and reinstall tested ([lesson](KUBERNETES-LESSON.md))
 - [ ] AWS design (nothing created without approval), final docs, interview notes
 
 ## Cut first if time runs out
@@ -102,3 +102,4 @@ Charts, role-editing screens, SNS/SQS code. **Never cut:** ledger correctness, p
 - Dead-letter messages are logged and kept in Kafka, but there is no screen to send them again.
 - Old outbox and processed-event rows are never deleted.
 - Kafka and Redis have no password. Compose opens their ports to this computer only.
+- The Helm chart runs one PostgreSQL and one Kafka without copies or backups, and has no public address with HTTPS.

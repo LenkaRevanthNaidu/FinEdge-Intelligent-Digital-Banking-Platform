@@ -1,0 +1,10 @@
+FinEdge {{ include "finedge.tag" . }} is installed as "{{ .Release.Name }}". This is a simulation, never real money.
+
+1. Wait until every pod is ready:
+   kubectl get pods -n {{ .Release.Namespace }} --watch
+
+2. Open the website. Leave this running, then go to http://localhost:5173
+   kubectl port-forward -n {{ .Release.Namespace }} service/{{ .Release.Name }}-frontend 5173:8080
+
+3. Check the website and the API from inside the cluster:
+   helm test {{ .Release.Name }} -n {{ .Release.Namespace }}

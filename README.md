@@ -18,6 +18,7 @@ A portfolio **simulation** of a digital bank. It never touches real money or rea
 - [Docker lesson: the whole bank with one command](docs/DOCKER-LESSON.md)
 - [CI lesson: GitHub runs the tests for you](docs/CI-LESSON.md)
 - [CD lesson: every merge publishes tested images](docs/CD-LESSON.md)
+- [Kubernetes lesson: a cluster that repairs itself, with Helm](docs/KUBERNETES-LESSON.md)
 - [AI assistant lesson: RAG, tool calling and Spring AI](docs/ASSISTANT-LESSON.md)
 
 ## What you need
@@ -47,6 +48,8 @@ Open <http://localhost:5173>. Swagger is at <http://localhost:8080/swagger-ui.ht
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.published.yml --profile app up -d --wait
 ```
+
+**On Kubernetes.** The Helm chart in `deploy/helm/finedge` installs the same five programs in a cluster. The [Kubernetes lesson](docs/KUBERNETES-LESSON.md) has the commands.
 
 ## Run it for development
 

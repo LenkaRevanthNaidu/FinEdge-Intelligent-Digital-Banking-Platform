@@ -1,0 +1,8 @@
+# Use images built on this computer and copied into Kind, instead of the published ones:
+#   docker compose --profile app build
+#   kind load docker-image finedge-backend finedge-frontend --name finedge
+#   helm upgrade --install finedge deploy/helm/finedge -f deploy/helm/local-images.yaml
+imageTag: latest
+imagePullPolicy: Never           # never look in a registry
+backend: { image: finedge-backend }
+frontend: { image: finedge-frontend }
