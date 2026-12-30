@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-frontend
+  labels: {{- include "finedge.labels" (list . "frontend") | nindent 4 }}
+spec:
+  replicas: {{ .Values.frontend.replicas }}
+  selector:
+    matchLabels: {{- include "finedge.selector" (list . "frontend") | nindent 6 }}
+  strategy:
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  template:
+    metadata:
+      labels: {{- include "finedge.labels" (list . "frontend") | nindent 8 }}
+    spec:
+      {{- include "finedge.pod" . | nindent 6 }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+      containers:
+        - name: frontend
+          image: {{ .Values.frontend.image }}:{{ include "finedge.tag" . }}
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          env:
+            # The full name, because nginx asks the name server itself and does not complete short names.
+            - name: BACKEND_ADDRESS
+              value: {{ .Release.Name }}-backend.{{ .Release.Namespace }}.svc.cluster.local:8080
+          ports:
+            - { name: http, containerPort: 8080 }
+          # /healthz asks only nginx. Without the backend the website still shows its own error message.
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }
+          resources: {{- toYaml .Values.frontend.resources | nindent 12 }}
+          {{- include "finedge.locked" . | nindent 10 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-frontend
+  labels: {{- include "finedge.labels" (list . "frontend") | nindent 4 }}
+spec:
+  selector: {{- include "finedge.selector" (list . "frontend") | nindent 4 }}
+  ports:
+    - { name: http, port: 8080, targetPort: http }

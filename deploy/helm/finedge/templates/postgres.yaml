@@ -1,0 +1,63 @@
+# A StatefulSet is a Deployment for programs with data: the pod keeps its name and its own disk.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ .Release.Name }}-postgres
+  labels: {{- include "finedge.labels" (list . "postgres") | nindent 4 }}
+spec:
+  replicas: 1                    # more pods would be separate, empty databases, not copies
+  serviceName: {{ .Release.Name }}-postgres
+  selector:
+    matchLabels: {{- include "finedge.selector" (list . "postgres") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "finedge.labels" (list . "postgres") | nindent 8 }}
+    spec:
+      {{- include "finedge.pod" . | nindent 6 }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+      containers:
+        - name: postgres
+          image: {{ .Values.postgres.image }}
+          env:                   # only the three values it needs, not the whole Secret
+            - name: POSTGRES_DB
+              valueFrom: { secretKeyRef: { name: {{ .Values.secretName }}, key: DB_NAME } }
+            - name: POSTGRES_USER
+              valueFrom: { secretKeyRef: { name: {{ .Values.secretName }}, key: DB_USERNAME } }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: {{ .Values.secretName }}, key: DB_PASSWORD } }
+            # A folder inside the disk. Cloud disks are not empty, and PostgreSQL refuses a folder with files.
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          ports:
+            - { name: postgres, containerPort: 5432 }
+          # With -h, because the first start runs a temporary server that listens only on a socket.
+          readinessProbe:
+            exec: { command: ["sh", "-c", "pg_isready -q -h 127.0.0.1 -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""] }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources: {{- toYaml .Values.postgres.resources | nindent 12 }}
+          {{- include "finedge.locked" . | nindent 10 }}
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+      terminationGracePeriodSeconds: 60
+  # One disk per pod. Helm does not delete it, not even with helm uninstall.
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: { storage: {{ .Values.postgres.storage }} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-postgres
+  labels: {{- include "finedge.labels" (list . "postgres") | nindent 4 }}
+spec:
+  selector: {{- include "finedge.selector" (list . "postgres") | nindent 4 }}
+  ports:
+    - { name: postgres, port: 5432, targetPort: postgres }

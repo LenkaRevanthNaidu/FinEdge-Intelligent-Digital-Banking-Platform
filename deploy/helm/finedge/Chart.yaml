@@ -1,0 +1,8 @@
+# Like composer.json: the name and the versions of this package.
+apiVersion: v2
+name: finedge
+description: FinEdge, a simulated digital bank for a portfolio. Never real money.
+type: application
+version: 0.1.0                   # the chart itself: raise it when a file in this folder changes
+appVersion: sha-998d702          # the images it installs, by commit. "latest" would change by surprise
+kubeVersion: ">=1.30.0-0"

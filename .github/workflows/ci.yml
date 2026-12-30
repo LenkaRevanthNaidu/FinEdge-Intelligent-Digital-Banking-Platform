@@ -76,9 +76,22 @@ jobs:
           curl -fsS http://localhost:5173/ | grep -q '<div id="root">'
           # Through nginx to Spring Boot. Without a login the right answer is 401.
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:5173/api/v1/accounts)" = 401
+      # The same images once more, this time in a small Kubernetes cluster inside Docker.
+      - name: Install the Helm chart on Kubernetes
+        run: |
+          docker compose --profile app stop
+          kind create cluster --name finedge --wait 120s
+          kind load docker-image finedge-backend finedge-frontend --name finedge
+          kubectl create secret generic finedge-env --from-env-file=.env
+          helm lint --strict deploy/helm/finedge
+          helm install finedge deploy/helm/finedge -f deploy/helm/local-images.yaml --wait --timeout 5m
+          helm test finedge --logs
       - name: Show the logs
         if: failure()
-        run: docker compose --profile app ps -a; docker compose --profile app logs --tail 200
+        run: |
+          docker compose --profile app ps -a; docker compose --profile app logs --tail 200
+          kubectl get pods,events || true
+          kubectl logs --all-containers --prefix --tail 100 -l app.kubernetes.io/part-of=finedge || true
       # The next job gets a new, empty computer. Hand over these exact images instead of building again,
       # so what we publish is what we tested.
       - name: Pack the tested images

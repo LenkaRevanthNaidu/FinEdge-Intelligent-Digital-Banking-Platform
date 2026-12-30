@@ -1,0 +1,13 @@
+# Settings that are not secret. The addresses are the names of the Services in this chart.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-backend
+  labels: {{- include "finedge.labels" (list . "backend") | nindent 4 }}
+data:
+  DB_HOST: {{ .Release.Name }}-postgres
+  DB_PORT: "5432"
+  # Without Kafka: an address where nobody answers. The backend starts and events wait in the database.
+  KAFKA_BOOTSTRAP_SERVERS: {{ if .Values.kafka.enabled }}{{ .Release.Name }}-kafka:9092{{ else }}localhost:9092{{ end }}
+  REDIS_HOST: {{ if .Values.redis.enabled }}{{ .Release.Name }}-redis{{ else }}localhost{{ end }}
+  REDIS_PORT: "6379"

@@ -73,7 +73,7 @@ finedge/
 │       ├── lib/                 hooks and formatting
 │       ├── pages/               one folder per role
 │       └── routes.jsx           pages and menu of each role
-├── deploy/                      Day 5: Kubernetes, Helm
+├── deploy/helm/finedge/         Helm chart for Kubernetes
 ├── docs/  scripts/  docker-compose.yml
 ```
 

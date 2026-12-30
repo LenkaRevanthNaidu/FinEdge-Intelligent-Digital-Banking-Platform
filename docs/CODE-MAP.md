@@ -58,6 +58,7 @@ A new page needs one file in `pages/` and one line in `routes.jsx`.
 | Tests on GitHub, publishing the images after a merge | `.github/workflows/ci.yml` |
 | Running the published images instead of building | `docker-compose.published.yml` |
 | Website files, passing `/api` on, upload size | `frontend/nginx.conf.template` |
+| Kubernetes: copies, memory, disks, which image version | `deploy/helm/finedge/values.yaml` and `Chart.yaml`, one file per program in `templates/` |
 
 ## Rules every change follows
 
