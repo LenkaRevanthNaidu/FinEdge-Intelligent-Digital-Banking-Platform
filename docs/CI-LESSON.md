@@ -6,7 +6,7 @@ Written for someone who knows Laravel. The file is `.github/workflows/ci.yml`.
 
 Until now the tests ran only when you remembered to run them. Now GitHub runs them on every pull request and again after every merge into `main`. You see a green tick or a red cross before you merge.
 
-This is **CI, continuous integration**: every change is checked automatically, in small steps. **CD, continuous delivery or deployment**, would also put the checked version on a server. We do only CI. Nothing is deployed.
+This is **CI, continuous integration**: every change is checked automatically, in small steps. **CD, continuous delivery or deployment**, would also put the checked version on a server. This lesson is about CI. The [CD lesson](CD-LESSON.md) continues where it ends.
 
 ## 2. Five words you need
 
@@ -86,4 +86,4 @@ Nothing. Standard runners are free for public repositories. If you make the repo
 
 **How do you keep secrets safe in CI?** Encrypted GitHub Secrets, the smallest token permissions, and no secrets for pull requests from forks. FinEdge's tests need none.
 
-**How would you add deployment?** A fourth job with `needs: [backend, frontend, docker]`, only on `main`. It would push the images to a registry such as ECR, and log in to AWS with short-lived OIDC tokens instead of stored keys.
+**How would you add deployment?** The publish job already pushes tested images to a registry. A fifth job with `needs: [publish]` would tell the server to run the new version. For AWS it would log in with short-lived OIDC tokens instead of stored keys.
