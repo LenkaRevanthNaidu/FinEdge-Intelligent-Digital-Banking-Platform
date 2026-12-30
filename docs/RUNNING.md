@@ -1,0 +1,131 @@
+# Running FinEdge
+
+The [README](../README.md) has the shortest way to start. This page has every way, the settings, a tour and help when something fails. The endpoints are in [API.md](API.md).
+
+## 1. What you need
+
+| Tool | Version | Check with |
+|---|---|---|
+| Java JDK | 21 or newer | `java -version` |
+| Docker Desktop, running | Compose v2 | `docker compose version` |
+| Node.js | 22.22.2 or newer | `node -v` |
+| Git | any recent | `git --version` |
+
+You do not need to install Maven. The wrapper (`mvnw`) downloads the right version.
+
+## 2. Everything in Docker
+
+You need only Docker and, for the first line, Node.js. From the project folder:
+
+```bash
+node scripts/init-env.mjs                            # once: creates .env with random secrets
+docker compose --profile app up -d --build --wait    # the first time takes several minutes
+```
+
+Open <http://localhost:5173>. Swagger is at <http://localhost:8080/swagger-ui.html>. `docker compose --profile app down` stops it and keeps the data. Short of memory? `docker compose up -d --build --wait backend frontend` leaves out Kafka, Redis and Mailpit. The [Docker lesson](DOCKER-LESSON.md) explains every part.
+
+**Without building.** Every merge into `main` publishes both images on GitHub. This downloads the newest ones instead of building them (`.env` is still needed). The [CD lesson](CD-LESSON.md) explains it:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.published.yml --profile app up -d --wait
+```
+
+**On Kubernetes.** The Helm chart in `deploy/helm/finedge` installs the same five programs in a cluster. The [Kubernetes lesson](KUBERNETES-LESSON.md) has the commands.
+
+## 3. For development
+
+The backend and the website run on your computer, so a code change needs no new image. From the project folder:
+
+```bash
+node scripts/init-env.mjs      # once: creates .env with random secrets
+docker compose up -d --wait    # starts PostgreSQL, Kafka, Redis and Mailpit
+cd backend
+./mvnw spring-boot:run         # Windows: .\mvnw.cmd spring-boot:run
+```
+
+Then the website, in a second terminal from the project folder:
+
+```bash
+cd frontend
+npm install                    # once, and again when package.json changed
+npm run dev
+```
+
+Open <http://localhost:5173>. The administrator's login is in your `.env` file. See [a first tour](#4-a-first-tour).
+
+**Add money** and paying a loan instalment with Razorpay need free Razorpay test keys in `.env`. Without them the rest of the bank works. The [payments lesson](PAYMENTS-LESSON.md) shows how to get them. Live keys are refused.
+
+**The AI assistant** writes its answers with a free Groq key in `.env`. Without one it only shows the matching policy text. The [assistant lesson](ASSISTANT-LESSON.md) shows how to get the key.
+
+**Mails** after a login and when money moves go to Mailpit, a test inbox at <http://localhost:8025>. Nothing leaves your computer. The [email lesson](EMAIL-LESSON.md) shows how to send real ones through Gmail, to customers who confirmed their address.
+
+**Short of memory?** `docker compose up -d --wait postgres` is enough. Without Kafka, events wait in the database, so fraud alerts, notifications and mails arrive once Kafka runs. Without Redis, summaries come from the database.
+
+To use less memory for the website, replace `npm run dev` with `npm run build` and then `npm run preview`. The address stays the same, but code changes need a new build.
+
+## 4. A first tour
+
+Use a private window for the second person, because all tabs of one browser share the login.
+
+1. Open a profile as a customer, log in and send the KYC documents. `docs/postman/sample-document.pdf` works for both files.
+2. As the administrator, add staff with the role *Bank employee* on **Users**, then assign the customer to them on **Customers**.
+3. As the bank employee, approve the documents on **KYC review**.
+4. As the customer, open an account. As the employee, deposit cash into it from **My customers**.
+5. As the customer, transfer money and apply for a loan. A new beneficiary or a large amount asks for a one-time code, which the page shows as a simulated SMS. Add a *Loan officer* and a *Fraud analyst* to see their side. A transfer of ₹50,000 or more raises a fraud alert when Kafka runs.
+
+## 5. Try the API in Swagger
+
+Open <http://localhost:8080/swagger-ui.html>.
+
+1. Call `POST /api/v1/auth/register`, then `POST /api/v1/auth/login`.
+2. Copy `accessToken`, press **Authorize** and paste it.
+3. Call `GET /api/v1/customers/me` (works) and `GET /api/v1/admin/users` (403, because you are a customer).
+4. Log in as the administrator from your `.env` file and call `GET /api/v1/admin/users` again.
+
+## 6. Test it
+
+```bash
+cd backend
+./mvnw test      # 75 fast tests, no Docker needed
+./mvnw verify    # also 157 integration tests against a real PostgreSQL, Kafka, Redis and Mailpit, needs Docker
+
+cd ../frontend
+npm test         # 51 tests, no backend needed
+npm run lint
+```
+
+How good are the assistant's answers? This asks 20 questions with known answers and writes a score to `backend/target/ai-quality.md`. It needs the key in `.env` and Docker, takes about 4 minutes and uses 20 of the day's free requests:
+
+```bash
+cd backend
+./mvnw verify "-Dtest=QualityCaseTest" "-Dit.test=AnswerQualityIT" "-Dai.quality=true"
+```
+
+## 7. The whole bank in Postman
+
+Start the app, then in Postman:
+
+1. Import `docs/postman/FinEdge.postman_collection.json`.
+2. In the collection's **Variables**, set `adminPassword` to `BOOTSTRAP_ADMIN_PASSWORD` from your `.env` file.
+3. In both *submits KYC* requests, choose `docs/postman/sample-document.pdf` for the two files. Postman does not carry files over with a collection.
+4. Run the collection from top to bottom. It creates two customers and an employee, moves money, takes a loan, investigates a fraud alert and checks that the books balance. The last assistant check needs an `AI_API_KEY`. Without one, that check fails.
+
+Or run it without Postman, from the project folder:
+
+```bash
+npx newman run docs/postman/FinEdge.postman_collection.json --working-dir docs/postman --env-var "adminPassword=PASTE_IT_HERE"
+```
+
+## 8. If something goes wrong
+
+| Symptom | Cause and fix |
+|---|---|
+| `Could not resolve placeholder 'DB_PASSWORD'` | `.env` is missing, or you did not start from `backend`. Run `node scripts/init-env.mjs`. |
+| Port 5432 is already in use | Another PostgreSQL is running. Set `DB_PORT=5433` in `.env`. |
+| Port 9092 or 6379 is already in use | Set `KAFKA_PORT` or `REDIS_PORT` in `.env`, then run `docker compose up -d` again. |
+| The website says the bank is not available | The backend is not running on port 8080. For another address set `BACKEND_URL` before `npm run dev`. |
+| Port 5173 is already in use | The website already runs in another terminal or in Docker. `WEB_PORT` in `.env` moves the Docker one. |
+| Port 8080 is already in use | The backend runs in IntelliJ and in Docker. Stop one of them. |
+| Linux only: KYC documents cannot be saved in Docker | The container's user has id 1000 and must own the folder: `sudo chown -R 1000 storage`. |
+| `password authentication failed` | The database volume was created with an older `.env`. `docker compose down -v` deletes the local data and starts fresh. |
+| `Could not find a valid Docker environment` | Start Docker Desktop before `verify`. |

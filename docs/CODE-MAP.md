@@ -22,7 +22,7 @@ Start here instead of reading the whole project. Paths are under `backend/src/ma
 
 | Looking for | Go to |
 |---|---|
-| All endpoints and who may call them | `README.md`, section *API so far*, or Swagger UI while the app runs |
+| All endpoints and who may call them | `docs/API.md`, or Swagger UI while the app runs |
 | Limits, one-time code rules, loan products, late fee, savings rate, fraud points, cache time, mail settings | `backend/src/main/resources/application.yml` |
 | Policy texts of the AI assistant | `backend/src/main/resources/policies/`, numbers come from `application.yml` |
 | Tables | `backend/src/main/resources/db/migration/`, V1 to V22 |
