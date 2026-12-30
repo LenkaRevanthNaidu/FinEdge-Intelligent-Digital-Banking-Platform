@@ -1,9 +1,11 @@
 package com.finedge.auth.domain;
 
+import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
@@ -11,6 +13,11 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     /** Spring Data writes the SQL from the method name. */
     Optional<User> findByEmail(String email);
+
+    /** SELECT ... FOR UPDATE: two requests about the same user are handled one after the other. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from User u where u.id = :id")
+    Optional<User> findForUpdate(UUID id);
 
     boolean existsByEmail(String email);
 

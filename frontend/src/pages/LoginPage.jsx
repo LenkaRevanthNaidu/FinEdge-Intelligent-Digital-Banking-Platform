@@ -20,6 +20,7 @@ export function LoginPage() {
   return (
     <AuthFrame title="Log in">
       {registeredEmail && <Note tone="good">Your profile is ready. Log in to continue.</Note>}
+      {state?.passwordChanged && <Note tone="good">Your password was changed. Log in with the new one.</Note>}
       <form
         className="stack"
         onSubmit={(event) => {
@@ -42,6 +43,7 @@ export function LoginPage() {
         {signIn.error && <ErrorNote>{signIn.error.message}</ErrorNote>}
         <Button type="submit" busy={signIn.busy}>Log in</Button>
       </form>
+      <p className="muted"><Link to="/forgot-password">Forgot password?</Link></p>
       <p className="muted">New here? <Link to="/register">Open a profile</Link></p>
     </AuthFrame>
   )

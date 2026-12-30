@@ -30,10 +30,7 @@ class UserAccounts {
     }
 
     User create(String email, String rawPassword, RoleName role) {
-        if (rawPassword.getBytes(StandardCharsets.UTF_8).length > BCRYPT_MAX_BYTES) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "PASSWORD_TOO_LONG",
-                    "Password must be at most " + BCRYPT_MAX_BYTES + " bytes.");
-        }
+        checkLength(rawPassword);
         if (users.existsByEmail(User.normalizeEmail(email))) {
             throw emailTaken();
         }
@@ -44,6 +41,18 @@ class UserAccounts {
         } catch (DataIntegrityViolationException ex) {
             // Two registrations passed the check above together. The unique constraint stopped the second.
             throw emailTaken();
+        }
+    }
+
+    String hash(String rawPassword) {
+        checkLength(rawPassword);
+        return passwordEncoder.encode(rawPassword);
+    }
+
+    private static void checkLength(String rawPassword) {
+        if (rawPassword.getBytes(StandardCharsets.UTF_8).length > BCRYPT_MAX_BYTES) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "PASSWORD_TOO_LONG",
+                    "Password must be at most " + BCRYPT_MAX_BYTES + " bytes.");
         }
     }
 

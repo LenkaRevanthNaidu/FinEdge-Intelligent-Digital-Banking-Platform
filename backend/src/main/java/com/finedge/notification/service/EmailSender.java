@@ -61,11 +61,8 @@ class EmailSender {
             log.info("Mails are switched off");
         } else if (properties.testInbox()) {
             log.info("Mails go to the test inbox at {}:{} and to nobody else", properties.host(), properties.port());
-        } else if (properties.allowedRecipients().isEmpty()) {
-            log.warn("MAIL_ALLOWED_RECIPIENTS is empty, so {} sends no mail to anyone", properties.host());
         } else {
-            log.info("Real mails go through {} to {} allowed address(es) only", properties.host(),
-                    properties.allowedRecipients().size());
+            log.info("Real mails go through {} to customers who confirmed their address", properties.host());
         }
     }
 }

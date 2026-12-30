@@ -1,6 +1,7 @@
 package com.finedge.notification.service;
 
 import com.finedge.auth.api.UserEmails;
+import com.finedge.auth.api.UserEmails.Address;
 import com.finedge.common.messaging.EventEnvelope;
 import com.finedge.common.messaging.ProcessedEvents;
 import java.time.Clock;
@@ -11,7 +12,10 @@ import org.springframework.mail.MailException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
 
-/** Sends the mails of an event, each one once. An exception makes Kafka deliver the event again later. */
+/**
+ * Sends the mails of an event, each one once. An exception makes Kafka deliver the event again later.
+ * Until a customer has confirmed the address, it may belong to a stranger and gets only the confirmation mail.
+ */
 @Service
 public class EmailNotifier {
 
@@ -45,9 +49,9 @@ public class EmailNotifier {
             return;
         }
         MailException failure = null;
-        for (EmailMessage message : composer.compose(event)) {
+        for (EmailDraft draft : composer.compose(event)) {
             try {
-                deliver(event, message);
+                deliver(event, draft);
             } catch (MailException ex) {
                 failure = ex;   // the other person's mail may still work
             }
@@ -57,20 +61,20 @@ public class EmailNotifier {
         }
     }
 
-    private void deliver(EventEnvelope event, EmailMessage message) {
-        Optional<String> address = emails.emailOf(message.userId());
+    private void deliver(EventEnvelope event, EmailDraft draft) {
+        Optional<Address> address = emails.addressOf(draft.userId());
         if (address.isEmpty()) {
             return;
         }
-        if (!properties.mayReceive(address.get())) {
-            log.info("No mail for user {}: the address is not in MAIL_ALLOWED_RECIPIENTS", message.userId());
+        if (draft.needsConfirmedAddress() && !address.get().confirmed() && !properties.testInbox()) {
+            log.info("No mail for user {}: the email address is not confirmed", draft.userId());
             return;
         }
         // Each mail has its own mark and its own transaction. If the second mail of a transfer fails, the
         // retry does not repeat the first one. A failed send rolls its mark back.
         transaction.executeWithoutResult(status -> {
-            if (processed.markFirstTime(CONSUMER + "-" + message.part(), event.id())) {
-                sender.send(address.get(), message);
+            if (processed.markFirstTime(CONSUMER + "-" + draft.part(), event.id())) {
+                draft.message().get().ifPresent(message -> sender.send(address.get().email(), message));
             }
         });
     }

@@ -10,15 +10,16 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 import com.finedge.auth.api.UserEmails;
+import com.finedge.auth.api.UserEmails.Address;
 import com.finedge.common.messaging.EventEnvelope;
 import com.finedge.common.messaging.ProcessedEvents;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -51,31 +52,33 @@ class EmailNotifierTest {
 
     @BeforeEach
     void aTransferBetweenTwoCustomers() {
-        lenient().when(composer.compose(any())).thenReturn(List.of(mail("debit", SENDER), mail("credit", RECEIVER)));
-        lenient().when(emails.emailOf(SENDER)).thenReturn(Optional.of("Me@Example.com"));
-        lenient().when(emails.emailOf(RECEIVER)).thenReturn(Optional.of("stranger@example.com"));
+        lenient().when(composer.compose(any())).thenReturn(List.of(EmailDraft.of(mail("debit", SENDER)),
+                EmailDraft.of(mail("credit", RECEIVER))));
+        lenient().when(emails.addressOf(SENDER)).thenReturn(Optional.of(new Address("me@example.com", true)));
+        lenient().when(emails.addressOf(RECEIVER)).thenReturn(Optional.of(new Address("stranger@example.com", false)));
         lenient().when(processed.markFirstTime(anyString(), any())).thenReturn(true);
     }
 
     @Test
     void theTestInboxTakesEveryMail() {
         notifier(settings(true, "")).handle(EVENT);
-        verify(sender).send(eq("Me@Example.com"), any());
+        verify(sender).send(eq("me@example.com"), any());
         verify(sender).send(eq("stranger@example.com"), any());
     }
 
     @Test
-    void aRealMailServerReachesOnlyAllowedAddresses() {
-        notifier(settings(true, "smtp.gmail.com", " me@example.com ")).handle(EVENT);
-        verify(sender).send(eq("Me@Example.com"), any());
+    void aRealMailServerReachesOnlyConfirmedAddresses() {
+        notifier(settings(true, "smtp.gmail.com")).handle(EVENT);
+        verify(sender).send(eq("me@example.com"), any());
         verify(sender, never()).send(eq("stranger@example.com"), any());
     }
 
     @Test
-    void anEmptyListOrAWildcardAllowsNobody() {
-        notifier(settings(true, "smtp.gmail.com", "")).handle(EVENT);
-        notifier(settings(true, "smtp.gmail.com", "*", "*@example.com", "example.com")).handle(EVENT);
-        verifyNoInteractions(sender);
+    void anUnconfirmedAddressStillGetsItsConfirmationCode() {
+        when(composer.compose(EVENT)).thenReturn(List.of(new EmailDraft("confirmation", RECEIVER, false,
+                () -> Optional.of(mail("confirmation", RECEIVER)))));
+        notifier(settings(true, "smtp.gmail.com")).handle(EVENT);
+        verify(sender).send(eq("stranger@example.com"), any());
     }
 
     @Test
@@ -87,7 +90,7 @@ class EmailNotifierTest {
 
     @Test
     void aFailedMailDoesNotStopTheOtherOneAndIsReported() {
-        doThrow(new MailSendException("refused")).when(sender).send(eq("Me@Example.com"), any());
+        doThrow(new MailSendException("refused")).when(sender).send(eq("me@example.com"), any());
         EmailNotifier notifier = notifier(settings(true, ""));
         assertThatThrownBy(() -> notifier.handle(EVENT)).isInstanceOf(MailSendException.class);
         verify(sender).send(eq("stranger@example.com"), any());
@@ -95,7 +98,7 @@ class EmailNotifierTest {
 
     @Test
     void gmailSettingsAloneSendNothingToGmail() {
-        MailProperties onlyLogin = new MailProperties(true, "", null, "me@example.com", "abcd efgh\u00a0ijkl", null,
+        MailProperties onlyLogin = new MailProperties(true, "", null, "me@example.com", "abcd efgh\u00a0ijkl",
                 Duration.ofHours(24));
         assertThat(onlyLogin.testInbox()).isTrue();
         assertThat(onlyLogin.port()).isEqualTo(1025);
@@ -108,8 +111,8 @@ class EmailNotifierTest {
                 TransactionOperations.withoutTransaction(), Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
-    private static MailProperties settings(boolean enabled, String host, String... allowed) {
-        return new MailProperties(enabled, host, null, "bank@example.com", "secret", Arrays.asList(allowed),
+    private static MailProperties settings(boolean enabled, String host) {
+        return new MailProperties(enabled, host, null, "bank@example.com", "secret",
                 Duration.ofHours(24));
     }
 
