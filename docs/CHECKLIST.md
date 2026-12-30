@@ -62,7 +62,8 @@
 - [x] Continuous delivery: tested images published to GitHub's registry after every merge ([lesson](CD-LESSON.md))
 - [x] SonarQube: scan of the whole repository with test coverage, 6 of 29 findings repaired ([lesson](SONARQUBE-LESSON.md)). SonarQube Cloud starts once the `SONAR_TOKEN` secret exists
 - [x] Helm chart for Kubernetes, run on Kind: crash, update, rollback and reinstall tested ([lesson](KUBERNETES-LESSON.md))
-- [ ] AWS design (nothing created without approval), final docs, interview notes
+- [x] AWS design, prices and steps ([lesson](AWS-LESSON.md)). Nothing created. Commands tried against an imitation of AWS only
+- [ ] Final docs, interview notes
 
 ## Cut first if time runs out
 Charts, role-editing screens, SNS/SQS code. **Never cut:** ledger correctness, permission checks, transfer tests.

@@ -273,17 +273,6 @@ Money columns are `NUMERIC(19,2)` in PostgreSQL and `BigDecimal` in Java. JSON s
 | Changing the embedding model | Vector sizes differ, so stored vectors become useless | **Done:** all-MiniLM-L6-v2 with 384 numbers. The column has this size, so another model needs a migration |
 | Spring Boot 3.5 is out of free support | No new security fixes | Local use only, upgrade before any public deployment |
 
-## AWS cost risks
+## AWS
 
-Nothing has been created in AWS, and FinEdge does not need AWS to run. Prices below were read on 27 Dec 2026 and vary by region, so check again before use.
-
-| Item | Risk |
-|---|---|
-| Free Tier | Accounts created before 15 July 2025 use the older 12-month programme. Newer accounts get credits, and their free plan ends after 6 months or when credits run out. [Source](https://aws.amazon.com/blogs/aws/aws-free-tier-update-new-customers-can-get-started-and-explore-aws-with-up-to-200-in-credits) |
-| Public IPv4 address | $0.005 per hour, about $3.65 a month each, even when idle. [Source](https://aws.amazon.com/vpc/pricing/) |
-| NAT Gateway | $0.045 per hour in Ohio, about $33 a month before data. We will not use one. [Source](https://aws.amazon.com/vpc/pricing/) |
-| ECR private storage | $0.10 per GB per month. [Source](https://aws.amazon.com/ecr/pricing/) |
-| EC2, RDS | Charged while running. Their disks are charged even when stopped |
-| Budgets | Alerts are free, but an alert **does not stop** spending. [Source](https://aws.amazon.com/aws-cost-management/aws-budgets/pricing) |
-
-**Do this now, it is free:** in the AWS console open *Billing and Cost Management*. Note your account's creation date and plan under *Free Tier*, then create a small monthly budget with an email alert under *Budgets*.
+Nothing has been created in AWS, and FinEdge does not need AWS to run. The design, current prices, cost traps and steps are in the [AWS lesson](AWS-LESSON.md).
