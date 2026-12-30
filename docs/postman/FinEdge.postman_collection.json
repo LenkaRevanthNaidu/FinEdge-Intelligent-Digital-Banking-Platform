@@ -1378,6 +1378,45 @@
           }
         },
         {
+          "name": "Asha's statement as PDF (press Save response)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('today', new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10)); // India"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('it is a PDF', () => pm.expect(pm.response.text().startsWith('%PDF')).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/accounts/{{ashaAccountId}}/statement?from={{today}}&to={{today}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ashaToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
           "name": "Ravi received the money",
           "event": [
             {

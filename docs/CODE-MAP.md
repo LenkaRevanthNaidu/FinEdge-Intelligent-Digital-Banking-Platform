@@ -7,7 +7,7 @@ Start here instead of reading the whole project. Paths are under `backend/src/ma
 | `auth` | `AuthService`, `TokenService`, `UserAdminService`, `AuditTrailService` (audit records with emails), `SecurityConfig` | `AuthEvents`, `UserEmails` | customer |
 | `customer` | `CustomerService`, `KycService`, `CustomerAssignmentService` | `CustomerDirectory` (find by id or user, names for a list), `CustomerOnboarding`, `StaffDirectory` | – |
 | `account` | `AccountService`, `AccountSummaryService` (Redis), `AccountLedgerAdapter` | `AccountDirectory` (find, ownership), `AccountPostings` (lock, debit, credit), `AccountFreezing`, `OwnAccounts`, `AccountNumber` | customer |
-| `transaction` | `MoneyMovementService` (rules), `TransferOtpService` (one-time codes), `ReversalService` (undoing a transfer), `LedgerService` (entries), `StatementService`, `ReconciliationService`, `BeneficiaryService` | `LoanPostings`, `TopUpPostings`, `InterestPostings`, `TransferReversals`, `OwnTransactions`, `TransferHistory`, `TransactionEvents` | account, customer |
+| `transaction` | `MoneyMovementService` (rules), `TransferOtpService` (one-time codes), `ReversalService` (undoing a transfer), `LedgerService` (entries), `StatementService` (history), `AccountStatementService` and `StatementPdf` (the PDF), `ReconciliationService`, `BeneficiaryService` | `LoanPostings`, `TopUpPostings`, `InterestPostings`, `TransferReversals`, `OwnTransactions`, `TransferHistory`, `TransactionEvents` | account, customer |
 | `loan` | `LoanService`, `LoanCollectionService` (due instalments, late fees), `LoanPayments`, `EmiCalculator`, `LoanApplication` | `LoanEvents`, `LoanInstalments`, `LoanCollections`, `OwnLoans` | account, customer, transaction |
 | `fraud` | `FraudListener` → `FraudDetectionService` → `FraudScorer`; `FraudInvestigationService` | `FraudEvents` | account, customer, transaction |
 | `payment` | `PaymentService` (Razorpay calls, signature, webhook) → `SettlementService` (database), `RazorpayClient`, `RazorpayProperties` (test keys only) | nothing | account, customer, transaction, loan |
@@ -16,7 +16,7 @@ Start here instead of reading the whole project. Paths are under `backend/src/ma
 | `assistant` | `AssistantService` → `PolicyIndex` (embeddings, pgvector) → `AnswerWriter` (LLM, source check); `PolicyLibrary` (documents to chunks), `AccountTools` (own balance, transactions, EMI), `ConversationStore`, `AssistantConfig` | nothing | `OwnAccounts`, `OwnTransactions`, `OwnLoans` |
 | `common` | see below | everything | – |
 
-`common`: `ApiException` (status, code, message) with `GlobalExceptionHandler`; `AuditService.record` and `.search`; `CurrentUser.id` and `.has`; `PageResponse`; `messaging/` with `EventOutbox.add`, `OutboxRelay`, `EventReader`, `ProcessedEvents`; `config/` with money as JSON text, clock, cache and OpenAPI; `calendar/BankCalendar` with the bank's own date.
+`common`: `ApiException` (status, code, message) with `GlobalExceptionHandler`; `AuditService.record` and `.search`; `CurrentUser.id` and `.has`; `PageResponse`; `messaging/` with `EventOutbox.add`, `OutboxRelay`, `EventReader`, `ProcessedEvents`; `config/` with money as JSON text, clock, cache and OpenAPI; `money/Rupees` for money as text; `calendar/BankCalendar` with the bank's own date.
 
 ## Where to find things
 
@@ -42,6 +42,7 @@ Paths are under `frontend/src/`.
 | Money, dates, labels, amount check | `lib/format.js` |
 | Same key when a transfer is retried | `lib/idempotency.js` |
 | One-time code step of a transfer | `pages/customer/OtpStep.jsx` |
+| Saving a file from the backend, such as the PDF statement | `lib/saveFile.js`, `pages/customer/StatementDialog.jsx` |
 | Razorpay's payment window, and one payment from start to end | `lib/razorpay.js`, `lib/onlinePayment.js` |
 | Chat button, chat window, conversation | `chat/`, placed in `components/Layout.jsx` |
 | Buttons, cards, tables, dialogs, badges | `components/ui.jsx`, look in `styles.css` |

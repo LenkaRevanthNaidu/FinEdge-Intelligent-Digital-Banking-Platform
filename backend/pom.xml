@@ -24,6 +24,7 @@
         <archunit.version>1.4.1</archunit.version>
         <spring-ai.version>1.1.8</spring-ai.version>   <!-- 2.x needs Spring Boot 4 -->
         <local-embeddings.version>1.25.1-beta35</local-embeddings.version>
+        <openpdf.version>3.0.8</openpdf.version>         <!-- 4.x needs Java 25 -->
         <jacoco.version>0.8.16</jacoco.version>
     </properties>
 
@@ -90,6 +91,13 @@
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
             <version>${springdoc.version}</version>
+        </dependency>
+
+        <!-- Account statements as PDF. Free, under the LGPL or the MPL. -->
+        <dependency>
+            <groupId>com.github.librepdf</groupId>
+            <artifactId>openpdf</artifactId>
+            <version>${openpdf.version}</version>
         </dependency>
 
         <!-- AI assistant. The libraries and not the starters, because a starter stops the

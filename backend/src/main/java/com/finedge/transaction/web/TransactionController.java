@@ -3,6 +3,8 @@ package com.finedge.transaction.web;
 import com.finedge.common.web.CurrentUser;
 import com.finedge.common.web.PageResponse;
 import com.finedge.transaction.api.TransferReversals.Reversal;
+import com.finedge.transaction.service.AccountStatementService;
+import com.finedge.transaction.service.AccountStatementService.AccountStatement;
 import com.finedge.transaction.service.MoneyMovementService;
 import com.finedge.transaction.service.MoneyMovementService.DepositCommand;
 import com.finedge.transaction.service.MoneyMovementService.TransferCommand;
@@ -28,7 +30,10 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.UUID;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -76,13 +81,18 @@ class TransactionController {
     private final MoneyMovementService movements;
     private final ReversalService reversals;
     private final StatementService statements;
+    private final AccountStatementService accountStatements;
+    private final StatementPdf statementPdf;
     private final ReconciliationService reconciliation;
 
     TransactionController(MoneyMovementService movements, ReversalService reversals,
-                          StatementService statements, ReconciliationService reconciliation) {
+                          StatementService statements, AccountStatementService accountStatements,
+                          StatementPdf statementPdf, ReconciliationService reconciliation) {
         this.movements = movements;
         this.reversals = reversals;
         this.statements = statements;
+        this.accountStatements = accountStatements;
+        this.statementPdf = statementPdf;
         this.reconciliation = reconciliation;
     }
 
@@ -136,6 +146,22 @@ class TransactionController {
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
             Authentication authentication) {
         return PageResponse.from(statements.history(CurrentUser.id(authentication), accountId, from, to, page, size));
+    }
+
+    /** Both dates are included. The file is made for this one answer and never saved on the server. */
+    @GetMapping(value = "/accounts/{accountId}/statement", produces = MediaType.APPLICATION_PDF_VALUE)
+    @PreAuthorize("hasAuthority('ACCOUNT_READ_OWN')")
+    ResponseEntity<byte[]> statement(
+            @PathVariable UUID accountId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            Authentication authentication) {
+        AccountStatement statement =
+                accountStatements.create(CurrentUser.id(authentication), accountId, from, to);
+        ContentDisposition attachment = ContentDisposition.attachment()
+                .filename("FinEdge-statement-%s-to-%s.pdf".formatted(from, to)).build();
+        return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION, attachment.toString())
+                .body(statementPdf.render(statement));
     }
 
     @GetMapping("/reports/reconciliation")

@@ -56,6 +56,9 @@
 - [x] Read-only search of the audit records for the administrator: by person, action, record and date
 - [x] Page with links from a user to what they did, and from a record to its whole story
 
+## Extra – PDF statement
+- [x] A customer picks an account and dates and downloads the statement as a PDF ([lesson](STATEMENT-LESSON.md))
+
 ## Day 5 – Delivery
 - [x] Dockerfiles, full Compose stack ([lesson](DOCKER-LESSON.md))
 - [x] GitHub Actions: tests, website checks and Docker images on every pull request ([lesson](CI-LESSON.md))
@@ -86,6 +89,7 @@ Charts, role-editing screens, SNS/SQS code. **Never cut:** ledger correctness, p
 - Every top-up locks the one Razorpay account, so they run one at a time.
 - KYC identity numbers and files are stored unencrypted, and files are not scanned for viruses. Use invented data only.
 - Accounts cannot be closed.
+- The PDF statement has no letters outside Western Europe (Hindi becomes `?`), no password and no digital signature. Downloads are not recorded in the audit records.
 - A reversal takes only what the receiver still has. Money that the receiver already passed on is not followed to the next account, and the bank does not pay the difference.
 - Confirming fraud freezes the sender's account, not the receiver's. Until the analyst returns the money, the receiver can still spend it.
 - The receiver's consent to a reversal is a tick by the employee. The receiver does not confirm it in the app.
