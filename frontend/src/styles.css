@@ -136,7 +136,8 @@ input[type="file"] { padding: 7px; }
 .check input { width: 18px; min-height: 18px; flex: none; }
 .field-error { color: var(--bad); font-size: 0.86rem; }
 .filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
-.filters .field { flex: 1 1 160px; max-width: 280px; }
+.filters > .field { flex: 1 1 160px; max-width: 280px; }
+.filters > .narrow { flex: 1 1 300px; }
 .tabs { display: flex; flex-wrap: wrap; gap: 4px; }
 .tabs button { padding: 7px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); cursor: pointer; }
 .tabs button[aria-pressed="true"] { border-color: var(--brand); background: var(--brand-wash); font-weight: 600; }

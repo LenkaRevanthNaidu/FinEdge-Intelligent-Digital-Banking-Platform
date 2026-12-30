@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -54,12 +55,17 @@ public class StatementService {
         Page<LedgerEntry> found = entries
                 .findByAccountIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByIdDesc(accountId, start, end,
                         PageRequest.of(page, size));
-        Map<UUID, String> counterparties = counterparties(accountId, found.getContent());
-        Map<UUID, BigDecimal> returned = returned(found.getContent());
-        return found.map(entry -> new StatementLine(entry.getTransaction().getId(), entry.getTransaction().getType(),
-                entry.getDirection(), entry.getAmount(), entry.getBalanceAfter(),
+        return new PageImpl<>(toLines(accountId, found.getContent()), found.getPageable(), found.getTotalElements());
+    }
+
+    /** What a customer reads instead of bare ledger entries. All entries must belong to this account. */
+    List<StatementLine> toLines(UUID accountId, List<LedgerEntry> found) {
+        Map<UUID, String> counterparties = counterparties(accountId, found);
+        Map<UUID, BigDecimal> returned = returned(found);
+        return found.stream().map(entry -> new StatementLine(entry.getTransaction().getId(),
+                entry.getTransaction().getType(), entry.getDirection(), entry.getAmount(), entry.getBalanceAfter(),
                 counterparties.get(entry.getTransaction().getId()), entry.getTransaction().getDescription(),
-                entry.getTransaction().getCreatedAt(), returned.get(entry.getTransaction().getId())));
+                entry.getTransaction().getCreatedAt(), returned.get(entry.getTransaction().getId()))).toList();
     }
 
     private Map<UUID, BigDecimal> returned(List<LedgerEntry> page) {
@@ -81,7 +87,7 @@ public class StatementService {
                 entry -> numbers.get(entry.getAccountId()), (first, second) -> first));
     }
 
-    private Instant startOf(LocalDate day) {
+    Instant startOf(LocalDate day) {
         return day.atStartOfDay(properties.bankZone()).toInstant();
     }
 }

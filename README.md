@@ -16,6 +16,7 @@ A portfolio **simulation** of a digital bank. It never touches real money or rea
 - [Daily bank job lesson: interest, overdue loans and late fees](docs/DAY-END-LESSON.md)
 - [Reversal lesson: undoing a wrong or stolen transfer](docs/REVERSALS-LESSON.md)
 - [One-time code lesson: a check before risky transfers](docs/OTP-LESSON.md)
+- [Statement lesson: a PDF the customer can download](docs/STATEMENT-LESSON.md)
 - [Email lesson: mails after a login and when money moves](docs/EMAIL-LESSON.md)
 - [Mockito lesson: testing one class alone](docs/MOCKITO-LESSON.md)
 - [Docker lesson: the whole bank with one command](docs/DOCKER-LESSON.md)
@@ -167,6 +168,7 @@ npx newman run docs/postman/FinEdge.postman_collection.json --working-dir docs/p
 | `POST /accounts`, `GET /accounts` | Customer |
 | `GET /accounts/summary` (cached) | Customer |
 | `GET /accounts/{id}`, `GET /accounts/{id}/transactions` | Owner or assigned employee |
+| `GET /accounts/{id}/statement?from=&to=` (a PDF, at most one year) | Owner |
 | `GET /customers/{id}/accounts`, `PUT /accounts/{id}/status` | Assigned employee |
 | `GET`, `POST /beneficiaries`, `DELETE /beneficiaries/{id}` | Customer |
 | `POST /transfers` (needs an `Idempotency-Key` header) | Customer, from own accounts |

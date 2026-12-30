@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -30,6 +31,11 @@ public interface LedgerEntryRepository extends Repository<LedgerEntry, Long> {
     @EntityGraph(attributePaths = "transaction")
     Page<LedgerEntry> findByAccountIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByIdDesc(
             UUID accountId, Instant from, Instant before, Pageable pageable);
+
+    /** Oldest first, the order of a printed statement. */
+    @EntityGraph(attributePaths = "transaction")
+    List<LedgerEntry> findByAccountIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderById(
+            UUID accountId, Instant from, Instant before, Limit limit);
 
     /** Null when nothing was sent, as SQL's sum does. */
     @Query("""
