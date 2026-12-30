@@ -271,8 +271,8 @@ Money columns are `NUMERIC(19,2)` in PostgreSQL and `BigDecimal` in Java. JSON s
 | Day 4 holds React **and** AI | Neither gets finished | **Done:** the website first, then the assistant |
 | Laptop memory | Kafka, PostgreSQL, Redis, a local LLM and Kubernetes together may not fit | Compose for daily work, start Kubernetes only on Day 5 |
 | Changing the embedding model | Vector sizes differ, so stored vectors become useless | **Done:** all-MiniLM-L6-v2 with 384 numbers. The column has this size, so another model needs a migration |
-| Spring Boot 3.5 is out of free support | No new security fixes | Local use only, upgrade before any public deployment |
+| Spring Boot 3.5 is out of free support | No new security fixes | The live demo is a simulation with invented data only. The upgrade is open work |
 
 ## AWS
 
-Nothing has been created in AWS, and FinEdge does not need AWS to run. The design, current prices, cost traps and steps are in the [AWS lesson](AWS-LESSON.md).
+FinEdge does not need AWS to run. The [live demo](https://finedge-revanth.duckdns.org) runs on one EC2 server in Sydney with the Docker Compose files, an IAM role, Session Manager for access, a security group, and Caddy for HTTPS. S3 backups and the CloudWatch alarm are designed but not in use yet. The design, prices, cost traps and steps are in the [AWS lesson](AWS-LESSON.md).

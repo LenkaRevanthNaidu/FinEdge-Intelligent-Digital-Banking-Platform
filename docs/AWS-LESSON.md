@@ -1,8 +1,18 @@
-# AWS lesson: the plan for running FinEdge in the cloud
+# AWS lesson: running FinEdge in the cloud
 
 Written for someone who knows Laravel. Read the [Docker lesson](DOCKER-LESSON.md) and the [CD lesson](CD-LESSON.md) first.
 
-**This is a plan. Nothing has been created in AWS and nothing has been paid.** FinEdge does not need AWS. Section 5 costs credits or money once you run it, so decide first, with section 3 in front of you.
+**State on 30 December 2026:** the [live demo](https://finedge-revanth.duckdns.org) runs on AWS.
+
+| Part | State |
+|---|---|
+| EC2 server, security group, IAM role, Session Manager | In use |
+| Public address with HTTPS through Caddy (section 6) | In use |
+| S3 | The bucket exists, the first backup is not done |
+| CloudWatch alarm with SNS email | Not finished |
+| SQS, ECR, RDS | Not used, explained here only |
+
+FinEdge does not need AWS. Section 5 uses credits or money, so read section 3 first if you want to repeat it.
 
 ## 1. The services in simple words
 
@@ -37,7 +47,7 @@ GitHub's registry gives the server the images that CI tested
 Why like this:
 
 - **One server.** Everything together was measured at about 800 MB, so 2 GB is enough on paper. It costs the least and you can explain every part. The price: if the server dies, the bank is offline.
-- **No open ports.** Spring Boot 3.5 gets no more free security updates, and the simulation shows one-time codes on the screen. Such an app should not be on the public internet yet. Section 6 shows how the same server becomes public later.
+- **No open ports at first.** The tunnel lets you test the server before anybody else can reach it. Section 6 shows how the same server became public.
 - **No passwords for AWS on the server.** The server has an IAM **role**. AWS gives it temporary keys that change by themselves.
 - **Not the cheaper ARM servers.** `t4g.small` costs 20% less, but our images are built for Intel/AMD (`amd64`) only.
 
@@ -234,27 +244,27 @@ Stop and start: *EC2*, select the server, *Instance state*, *Stop* or *Start*. A
 5. *IAM*, *Roles*: delete `finedge-server`.
 6. Check that *EC2*, *Volumes* and *Elastic IPs* are empty. Look at *Billing* again the next day.
 
-## 6. Making it public later
+## 6. Making it public
 
-The same server can become a public website. Only the way in changes:
+The same server is now a public website. Only the way in changes:
 
 ```
-Now:    your PC ── tunnel ──────────────► website container
-Later:  anyone ── https, port 443 ──► Caddy ──► website container ──► backend, database: still closed
+Before: your PC ── tunnel ──────────────► website container
+Now:    anyone ── https, port 443 ──► Caddy ──► website container ──► backend, database: still closed
 ```
 
 | Part | Change |
 |---|---|
 | Address | An **Elastic IP**, an address that stays the same after a stop. It costs $0.005 per hour **also while the server is off**, $3.65 a month |
 | Name | A domain, or a free subdomain from a service such as DuckDNS. A domain is a separate yearly bill |
-| HTTPS | **Caddy**, a small web server in one more container. It gets a free Let's Encrypt certificate by itself and passes requests to the website |
+| HTTPS | **Caddy**, a small web server installed on the server itself, in front of the website container. It gets a free Let's Encrypt certificate by itself and passes requests to the website |
 | Firewall | Open ports **80 and 443 only**. Port 80 just sends people to HTTPS. Never 22, 5432, 8080 or 8025. You keep using Session Manager |
 | Settings | `WEBSITE_URL=https://your-name`, `REFRESH_COOKIE_SECURE=true` |
 | Switching off | Take away the 3-hour stop if it should always be reachable. Then your credits last under 4 months |
 
 A load balancer would do the HTTPS part too, but costs $18.40 a month before traffic.
 
-**The application must change first.** The tunnel protects it today. On the internet anyone can try it:
+**What the application still needs.** The tunnel no longer protects it, and anyone can try it. The demo went live without these changes, so use invented data only:
 
 - Spring Boot 3.5 gets no more free security updates, so move to a supported version.
 - Limits per visitor on login, registration and the AI assistant. Otherwise someone guesses passwords or uses up your AI key.
@@ -263,7 +273,7 @@ A load balancer would do the HTTPS part too, but costs $18.40 a month before tra
 - Decide about `OTP_SHOW_CODE`, `EMAIL_SHOW_CODE` and `DAY_END_SIMULATION`. They are handy in a demo and would be holes in a real bank.
 - Backups every night by themselves, not by hand.
 
-None of this is built yet.
+None of these changes is built yet.
 
 ## 7. How a real bank would do it
 
@@ -303,7 +313,7 @@ Together that is well over $270 a month, which is why it stays a table.
 
 ## 9. Interview questions
 
-**Have you deployed this to AWS?** Say the truth: "I designed it, priced it and wrote the steps, but I kept it off AWS to avoid cost. It runs in Docker and was tested on Kubernetes." Change this answer once you have done section 5 yourself.
+**Have you deployed this to AWS?** "Yes, as a demo. It is one EC2 server with Docker Compose, an IAM role instead of stored keys, Session Manager for access, and Caddy for HTTPS. Backups to S3 and the alarm are designed but not finished." Change the last sentence when they are.
 
 **An IAM user or a role?** A user has long-lived credentials for a person. A role has no password. A person, server or pipeline takes it for a while and gets keys that expire. Programs should use roles.
 
@@ -319,15 +329,15 @@ Together that is well over $270 a month, which is why it stays a table.
 
 **Does RDS replace your backups?** It makes daily ones and can go back to a point in time. You still have to test restoring.
 
-**How do you control cost?** Small server, switched off after use, no NAT Gateway, a budget alert, and one documented step that deletes everything. A budget only warns.
+**How do you control cost?** One small server, no NAT Gateway, no load balancer, a fixed end date for the demo, and one documented step that deletes everything. A budget alert only warns.
 
 **What fails first in your design?** The single server. Next would be moving the database to RDS, so that the servers hold no data and can be replaced.
 
 ## 10. What was tested and what was not
 
-**No step has run on real AWS yet.** What the account allows was read in AWS's documentation, not tried.
+**Worked on real AWS on 30 December 2026:** the bucket, the role, the server, starting FinEdge with Docker Compose, the tunnel from the PC, and the public address with HTTPS.
 
-**Tested on 30 December 2026, for free**
+**Tested without AWS**
 
 - The [commands](AWS-COMMANDS.md), from the bucket to deleting everything, ran in order without an error for Sydney against [moto](https://github.com/getmoto/moto), a program that imitates AWS. The lookup of the Ubuntu image was left out. Moto accepts the commands but does not check permissions or start a real server.
 - Creating `.env` with the Node.js container as user 1000.
@@ -335,9 +345,7 @@ Together that is well over $270 a month, which is why it stays a table.
 
 **Not tested**
 
-- The clicks in section 5, because that needs your account.
-- Real AWS: the role's permissions, the tunnel with your kind of login, and the email.
-- The first-start script on a real server, including the automatic stop. Only its syntax was checked.
-- Whether 2 GB is enough. The 800 MB comes from the Docker measurement on another computer.
-- Downloading the published images on a server.
-- Everything in section 6.
+- The backup into the real bucket, and restoring it.
+- The alarm and its email.
+- Whether 2 GB is enough over weeks or with many visitors.
+- Deleting everything on real AWS (step 8).

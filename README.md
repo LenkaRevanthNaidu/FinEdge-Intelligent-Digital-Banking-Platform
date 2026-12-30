@@ -4,6 +4,8 @@
 
 A digital bank you can run on your own computer: accounts, transfers with a double-entry ledger, loans, fraud alerts and an AI assistant that names its sources. Built with Java 21, Spring Boot, React, PostgreSQL, Kafka and Redis.
 
+**Live demo:** <https://finedge-revanth.duckdns.org>, on an AWS server until about March 2027.
+
 > **This is a simulation.** It is a portfolio project, not a bank. It holds no real money and connects to no real banking system. Use invented personal data only.
 
 ![A customer's dashboard with the AI assistant open](docs/images/assistant.png)
@@ -86,13 +88,13 @@ GitHub runs all of them on every pull request, starts the whole bank in Docker a
 
 | Part | State |
 |---|---|
-| Public website | Planned. FinEdge runs only on your own computer |
-| AWS | [Designed and priced](docs/AWS-LESSON.md), nothing created. The commands ran against an imitation of AWS only |
-| Kubernetes | Tested on Kind, a practice cluster on one machine. Never on several machines |
+| Public website | [Live](https://finedge-revanth.duckdns.org) since 30 December 2026: one server, a demo without an uptime promise |
+| AWS | In use: one EC2 server with Docker Compose, an IAM role, Session Manager and a security group, with Caddy for HTTPS. Not in use yet: backups to S3 and the CloudWatch alarm with SNS email. SQS, ECR and RDS are [explained only](docs/AWS-LESSON.md) |
+| Kubernetes | Tested on Kind, a practice cluster on one machine. Never on several machines, and the live demo does not use it |
 | Razorpay | Tested with a stand-in, not yet with a completed payment in Razorpay's test mode |
 | Mails through Gmail | Arrived through a real Gmail account on the author's PC. The automatic tests use a test inbox, not Gmail |
 | SonarQube | Scanned with a local server. The scan on GitHub is built but not switched on |
-| Spring Boot 3.5 | Its free support ended in June 2026. Upgrade before any public use |
+| Spring Boot 3.5 | Its free support ended in June 2026. The live demo still runs on it, so the upgrade is open work |
 
 Smaller limits, such as no per-IP rate limit and unencrypted KYC files, are in the [known gaps](docs/CHECKLIST.md#known-gaps).
 
@@ -108,4 +110,4 @@ Each lesson explains one part, compares it with Laravel and ends with interview 
 | Banking features | [Daily bank job](docs/DAY-END-LESSON.md) · [Reversals](docs/REVERSALS-LESSON.md) · [One-time codes](docs/OTP-LESSON.md) · [Audit page](docs/AUDIT-LESSON.md) · [PDF statement](docs/STATEMENT-LESSON.md) · [Mails and forgot password](docs/EMAIL-LESSON.md) · [Razorpay test payments](docs/PAYMENTS-LESSON.md) |
 | AI | [RAG, tool calling and Spring AI](docs/ASSISTANT-LESSON.md) |
 | Testing and quality | [Mockito](docs/MOCKITO-LESSON.md) · [SonarQube](docs/SONARQUBE-LESSON.md) |
-| Delivery | [Docker](docs/DOCKER-LESSON.md) · [CI](docs/CI-LESSON.md) · [CD](docs/CD-LESSON.md) · [Kubernetes](docs/KUBERNETES-LESSON.md) · [AWS plan](docs/AWS-LESSON.md) |
+| Delivery | [Docker](docs/DOCKER-LESSON.md) · [CI](docs/CI-LESSON.md) · [CD](docs/CD-LESSON.md) · [Kubernetes](docs/KUBERNETES-LESSON.md) · [AWS](docs/AWS-LESSON.md) |
