@@ -4,7 +4,7 @@ Start here instead of reading the whole project. Paths are under `backend/src/ma
 
 | Module | Main classes | Offers to other modules (`api/`) | Uses |
 |---|---|---|---|
-| `auth` | `AuthService`, `TokenService`, `UserAdminService`, `AuditTrailService` (audit records with emails), `SecurityConfig` | nothing | customer |
+| `auth` | `AuthService`, `TokenService`, `UserAdminService`, `AuditTrailService` (audit records with emails), `SecurityConfig` | `AuthEvents`, `UserEmails` | customer |
 | `customer` | `CustomerService`, `KycService`, `CustomerAssignmentService` | `CustomerDirectory` (find by id or user, names for a list), `CustomerOnboarding`, `StaffDirectory` | – |
 | `account` | `AccountService`, `AccountSummaryService` (Redis), `AccountLedgerAdapter` | `AccountDirectory` (find, ownership), `AccountPostings` (lock, debit, credit), `AccountFreezing`, `OwnAccounts`, `AccountNumber` | customer |
 | `transaction` | `MoneyMovementService` (rules), `TransferOtpService` (one-time codes), `ReversalService` (undoing a transfer), `LedgerService` (entries), `StatementService`, `ReconciliationService`, `BeneficiaryService` | `LoanPostings`, `TopUpPostings`, `InterestPostings`, `TransferReversals`, `OwnTransactions`, `TransferHistory`, `TransactionEvents` | account, customer |
@@ -12,7 +12,7 @@ Start here instead of reading the whole project. Paths are under `backend/src/ma
 | `fraud` | `FraudListener` → `FraudDetectionService` → `FraudScorer`; `FraudInvestigationService` | `FraudEvents` | account, customer, transaction |
 | `payment` | `PaymentService` (Razorpay calls, signature, webhook) → `SettlementService` (database), `RazorpayClient`, `RazorpayProperties` (test keys only) | nothing | account, customer, transaction, loan |
 | `dayend` | `DayEndService` (closes a day), `SavingsInterestService`, `DayEndScheduler` | nothing | account, customer, transaction, loan |
-| `notification` | `NotificationListener` → `NotificationWriter`; `NotificationService` | nothing | events of transaction, loan, fraud |
+| `notification` | `NotificationListener` → `NotificationWriter`; `NotificationService`; mails: `EmailListener` → `EmailNotifier` → `EmailComposer` (texts), `EmailSender` (SMTP), `MailProperties` (allow list) | nothing | events of auth, transaction, loan, fraud; `UserEmails` |
 | `assistant` | `AssistantService` → `PolicyIndex` (embeddings, pgvector) → `AnswerWriter` (LLM, source check); `PolicyLibrary` (documents to chunks), `AccountTools` (own balance, transactions, EMI), `ConversationStore`, `AssistantConfig` | nothing | `OwnAccounts`, `OwnTransactions`, `OwnLoans` |
 | `common` | see below | everything | – |
 
@@ -23,12 +23,12 @@ Start here instead of reading the whole project. Paths are under `backend/src/ma
 | Looking for | Go to |
 |---|---|
 | All endpoints and who may call them | `README.md`, section *API so far*, or Swagger UI while the app runs |
-| Limits, one-time code rules, loan products, late fee, savings rate, fraud points, cache time | `backend/src/main/resources/application.yml` |
+| Limits, one-time code rules, loan products, late fee, savings rate, fraud points, cache time, mail settings | `backend/src/main/resources/application.yml` |
 | Policy texts of the AI assistant | `backend/src/main/resources/policies/`, numbers come from `application.yml` |
 | Tables | `backend/src/main/resources/db/migration/`, V1 to V19 |
 | Permissions and roles | Migration V1, later ones in V5, V6, V12, V14 and V15 |
-| Test helpers | `AbstractIT` (login, staff, KYC, `eventually`), `BankingIT` (`holder("100.00")` is a verified customer with money, `transfer` types the one-time code by itself), `FakeRazorpay`, `FakeLlm` |
-| Unit tests with Mockito, no Docker needed | `MoneyMovementServiceTest`, `LoanServiceTest`, `CustomerServiceTest`, `AnswerWriterTest`; explained in `docs/MOCKITO-LESSON.md` |
+| Test helpers | `AbstractIT` (login, staff, KYC, `eventually`), `BankingIT` (`holder("100.00")` is a verified customer with money, `transfer` types the one-time code by itself), `FakeRazorpay`, `FakeLlm`, `MAILPIT` (a real test inbox) |
+| Unit tests with Mockito, no Docker needed | `MoneyMovementServiceTest`, `LoanServiceTest`, `CustomerServiceTest`, `AnswerWriterTest`, `EmailNotifierTest`; explained in `docs/MOCKITO-LESSON.md` |
 
 ## The website
 
@@ -70,6 +70,7 @@ A new page needs one file in `pages/` and one line in `routes.jsx`.
 - A business error is an `ApiException` with a stable `code`.
 - An event is added to the outbox inside the business transaction. Consumers call `ProcessedEvents.markFirstTime` first.
 - The website never calculates money. It shows what the backend sends.
+- With a real mail server, mail goes only to addresses in `MAIL_ALLOWED_RECIPIENTS`. No mail contains a password, a one-time code or a whole account number.
 - A new module goes into the `MODULES` list in `ModuleBoundaryTest`.
 
 ## Good to know

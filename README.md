@@ -16,6 +16,7 @@ A portfolio **simulation** of a digital bank. It never touches real money or rea
 - [Daily bank job lesson: interest, overdue loans and late fees](docs/DAY-END-LESSON.md)
 - [Reversal lesson: undoing a wrong or stolen transfer](docs/REVERSALS-LESSON.md)
 - [One-time code lesson: a check before risky transfers](docs/OTP-LESSON.md)
+- [Email lesson: mails after a login and when money moves](docs/EMAIL-LESSON.md)
 - [Mockito lesson: testing one class alone](docs/MOCKITO-LESSON.md)
 - [Docker lesson: the whole bank with one command](docs/DOCKER-LESSON.md)
 - [CI lesson: GitHub runs the tests for you](docs/CI-LESSON.md)
@@ -44,7 +45,7 @@ node scripts/init-env.mjs                            # once: creates .env with r
 docker compose --profile app up -d --build --wait    # the first time takes several minutes
 ```
 
-Open <http://localhost:5173>. Swagger is at <http://localhost:8080/swagger-ui.html>. `docker compose --profile app down` stops it and keeps the data. Short of memory? `docker compose up -d --build --wait backend frontend` leaves out Kafka and Redis. The [Docker lesson](docs/DOCKER-LESSON.md) explains every part.
+Open <http://localhost:5173>. Swagger is at <http://localhost:8080/swagger-ui.html>. `docker compose --profile app down` stops it and keeps the data. Short of memory? `docker compose up -d --build --wait backend frontend` leaves out Kafka, Redis and Mailpit. The [Docker lesson](docs/DOCKER-LESSON.md) explains every part.
 
 **Without building.** Every merge into `main` publishes both images on GitHub. This downloads the newest ones instead of building them (`.env` is still needed). The [CD lesson](docs/CD-LESSON.md) explains it:
 
@@ -60,7 +61,7 @@ The backend and the website run on your computer, so a code change needs no new 
 
 ```bash
 node scripts/init-env.mjs      # once: creates .env with random secrets
-docker compose up -d --wait    # starts PostgreSQL, Kafka and Redis
+docker compose up -d --wait    # starts PostgreSQL, Kafka, Redis and Mailpit
 cd backend
 ./mvnw spring-boot:run         # Windows: .\mvnw.cmd spring-boot:run
 ```
@@ -79,7 +80,9 @@ Open <http://localhost:5173>. The administrator's login is in your `.env` file. 
 
 **The AI assistant** writes its answers with a free Groq key in `.env`. Without one it only shows the matching policy text. The [assistant lesson](docs/ASSISTANT-LESSON.md) shows how to get the key.
 
-**Short of memory?** `docker compose up -d --wait postgres` is enough. Without Kafka, events wait in the database, so fraud alerts and notifications arrive once Kafka runs. Without Redis, summaries come from the database.
+**Mails** after a login and when money moves go to Mailpit, a test inbox at <http://localhost:8025>. Nothing leaves your computer. The [email lesson](docs/EMAIL-LESSON.md) shows how to send real ones through Gmail, only to addresses you allow.
+
+**Short of memory?** `docker compose up -d --wait postgres` is enough. Without Kafka, events wait in the database, so fraud alerts, notifications and mails arrive once Kafka runs. Without Redis, summaries come from the database.
 
 To use less memory for the website, replace `npm run dev` with `npm run build` and then `npm run preview`. The address stays the same, but code changes need a new build.
 
@@ -106,8 +109,8 @@ Open <http://localhost:8080/swagger-ui.html>.
 
 ```bash
 cd backend
-./mvnw test      # 47 fast tests, no Docker needed
-./mvnw verify    # also 142 integration tests against a real PostgreSQL, Kafka and Redis, needs Docker
+./mvnw test      # 69 fast tests, no Docker needed
+./mvnw verify    # also 145 integration tests against a real PostgreSQL, Kafka, Redis and Mailpit, needs Docker
 
 cd ../frontend
 npm test         # 45 tests, no backend needed

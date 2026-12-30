@@ -1,4 +1,4 @@
-# docker compose up -d --wait                         PostgreSQL, Kafka and Redis. Run the apps yourself
+# docker compose up -d --wait                         PostgreSQL, Kafka, Redis and Mailpit. Run the apps yourself
 # docker compose --profile app up -d --build --wait   everything, also the backend and the website
 #
 # Short of memory? `docker compose up -d --wait postgres` is enough to run the bank. Without Kafka,
@@ -63,6 +63,21 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+  mailpit:
+    # A test inbox: it takes every mail and passes none on. Read them at http://localhost:8025
+    image: axllent/mailpit:v1.35.1
+    environment:
+      MP_MAX_MESSAGES: 200       # the oldest go first. Nothing is kept after a restart
+      MP_DISABLE_VERSION_CHECK: "true"
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_WEB_PORT:-8025}:8025"
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
   backend:
     profiles: [app]              # starts only when asked for, so IntelliJ can still use port 8080
     build: ./backend
@@ -76,11 +91,12 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092,localhost:9092
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      MAIL_HOST: ${MAIL_HOST:-mailpit}   # a real mail server in .env wins over the test inbox
     ports:
       - "127.0.0.1:8080:8080"    # for Swagger and Postman. The website does not need it
     volumes:
       - ./storage/kyc:/data/kyc  # the same folder as without Docker, so old documents still open
-    depends_on:                  # Kafka and Redis are missing on purpose: the bank works without them
+    depends_on:                  # the others are missing on purpose: the bank works without them
       postgres: { condition: service_healthy }
     mem_limit: 640m
   frontend:

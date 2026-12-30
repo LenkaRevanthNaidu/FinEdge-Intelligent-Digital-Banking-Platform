@@ -106,6 +106,16 @@ finedge:
     relay-interval: 500ms        # how often waiting events are sent to Kafka
     consumer-attempts: 4         # the first try and three retries, then the dead-letter topic
     consumer-retry-delay-ms: 2000
+  mail:                          # sent by a Kafka consumer after a login or when money moves
+    enabled: ${MAIL_ENABLED:true}
+    host: ${MAIL_HOST:}          # empty: Mailpit on this computer, a test inbox that passes nothing on
+    port: ${MAIL_PORT:}          # empty: 1025 for Mailpit, 587 for a real mail server
+    username: ${MAIL_USERNAME:}  # these two are used only with a real MAIL_HOST
+    password: ${MAIL_PASSWORD:}
+    allowed-recipients: ${MAIL_ALLOWED_RECIPIENTS:}   # with a real MAIL_HOST nobody else gets mail
+    max-age: 24h                 # older events cause no mail, for example after Kafka was off for days
+    attempts: 5                  # the first try and four retries, then the dead-letter topic
+    retry-delay-ms: 30000
   cache:
     account-summary-ttl: 60s
   loans:

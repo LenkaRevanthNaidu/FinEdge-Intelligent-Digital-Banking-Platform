@@ -93,6 +93,17 @@ jobs:
           curl -fsS http://localhost:5173/ | grep -q '<div id="root">'
           # Through nginx to Spring Boot. Without a login the right answer is 401.
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:5173/api/v1/accounts)" = 401
+      - name: A login sends a mail to the test inbox
+        run: |
+          api=http://localhost:5173/api/v1/auth; json='Content-Type: application/json'
+          curl -fsS -o /dev/null -H "$json" $api/register -d '{"email":"ci@example.com","password":"correct-horse-battery",
+            "firstName":"Ci","lastName":"Test","phone":"+919876543210","dateOfBirth":"1995-04-20"}'
+          curl -fsS -o /dev/null -H "$json" $api/login -d '{"email":"ci@example.com","password":"correct-horse-battery"}'
+          for second in $(seq 30); do
+            curl -fsS http://localhost:8025/api/v1/messages | grep -q 'New login to your FinEdge account' && exit 0
+            sleep 1
+          done
+          echo "No mail arrived"; exit 1
       # The same images once more, this time in a small Kubernetes cluster inside Docker.
       - name: Install the Helm chart on Kubernetes
         run: |

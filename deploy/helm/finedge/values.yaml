@@ -36,6 +36,10 @@ postgres:
     requests: { cpu: 100m, memory: 128Mi }
     limits: { memory: 512Mi }
 
+# There is no test inbox in the cluster. true needs the MAIL_ settings of a real mail server in the Secret
+mail:
+  enabled: false
+
 # The bank works without the next two. enabled: false saves about 300 MB
 kafka:
   enabled: true
