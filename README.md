@@ -18,6 +18,7 @@ A portfolio **simulation** of a digital bank. It never touches real money or rea
 - [Docker lesson: the whole bank with one command](docs/DOCKER-LESSON.md)
 - [CI lesson: GitHub runs the tests for you](docs/CI-LESSON.md)
 - [CD lesson: every merge publishes tested images](docs/CD-LESSON.md)
+- [SonarQube lesson: code quality and test coverage](docs/SONARQUBE-LESSON.md)
 - [Kubernetes lesson: a cluster that repairs itself, with Helm](docs/KUBERNETES-LESSON.md)
 - [AI assistant lesson: RAG, tool calling and Spring AI](docs/ASSISTANT-LESSON.md)
 
@@ -103,7 +104,7 @@ Open <http://localhost:8080/swagger-ui.html>.
 
 ```bash
 cd backend
-./mvnw test      # 46 fast tests, no Docker needed
+./mvnw test      # 47 fast tests, no Docker needed
 ./mvnw verify    # also 142 integration tests against a real PostgreSQL, Kafka and Redis, needs Docker
 
 cd ../frontend

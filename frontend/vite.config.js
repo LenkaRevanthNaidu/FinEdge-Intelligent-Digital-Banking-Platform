@@ -9,5 +9,11 @@ export default defineConfig({
   plugins: [react()],
   server: { port: 5173, strictPort: true, proxy },
   preview: { port: 5173, strictPort: true, proxy },
-  test: { environment: 'jsdom', restoreMocks: true, unstubGlobals: true },
+  test: {
+    environment: 'jsdom',
+    restoreMocks: true,
+    unstubGlobals: true,
+    // Only with `npm run test:coverage`. SonarQube reads coverage/lcov.info. Untested files count as 0%.
+    coverage: { reporter: ['text-summary', 'lcov'], include: ['src/**/*.{js,jsx}'], exclude: ['src/**/*.test.*'] },
+  },
 })

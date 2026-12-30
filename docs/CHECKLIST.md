@@ -60,7 +60,7 @@
 - [x] Dockerfiles, full Compose stack ([lesson](DOCKER-LESSON.md))
 - [x] GitHub Actions: tests, website checks and Docker images on every pull request ([lesson](CI-LESSON.md))
 - [x] Continuous delivery: tested images published to GitHub's registry after every merge ([lesson](CD-LESSON.md))
-- [ ] SonarQube
+- [x] SonarQube: scan of the whole repository with test coverage, 6 of 29 findings repaired ([lesson](SONARQUBE-LESSON.md)). SonarQube Cloud starts once the `SONAR_TOKEN` secret exists
 - [x] Helm chart for Kubernetes, run on Kind: crash, update, rollback and reinstall tested ([lesson](KUBERNETES-LESSON.md))
 - [ ] AWS design (nothing created without approval), final docs, interview notes
 

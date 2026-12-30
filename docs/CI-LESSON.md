@@ -30,6 +30,8 @@ An **action** (`uses: actions/checkout@v6`) is a ready-made step, like a Compose
 
 They are the same commands you run on your PC. A check that exists only on GitHub is hard to repair.
 
+Later two more jobs were added: *Publish images* ([CD lesson](CD-LESSON.md)) and *Code quality* ([SonarQube lesson](SONARQUBE-LESSON.md)).
+
 ## 4. Follow one run
 
 ```
