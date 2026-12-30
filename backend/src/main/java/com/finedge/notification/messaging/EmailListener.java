@@ -3,6 +3,7 @@ package com.finedge.notification.messaging;
 import com.finedge.auth.api.AuthEvents;
 import com.finedge.common.messaging.EventReader;
 import com.finedge.common.messaging.UnreadableEventException;
+import com.finedge.fraud.api.FraudEvents;
 import com.finedge.notification.service.EmailNotifier;
 import com.finedge.transaction.api.TransactionEvents;
 import org.slf4j.Logger;
@@ -39,7 +40,7 @@ class EmailListener {
             sameIntervalTopicReuseStrategy = SameIntervalTopicReuseStrategy.SINGLE_TOPIC,
             retryTopicSuffix = ".email-retry", dltTopicSuffix = ".email-dlt",
             exclude = UnreadableEventException.class, traversingCauses = "true")
-    @KafkaListener(topics = {AuthEvents.TOPIC, TransactionEvents.TOPIC}, groupId = EmailNotifier.CONSUMER,
+    @KafkaListener(topics = {AuthEvents.TOPIC, TransactionEvents.TOPIC, FraudEvents.TOPIC}, groupId = EmailNotifier.CONSUMER,
             properties = "max.poll.records=10")
     void onEvent(String message) {
         notifier.handle(reader.read(message));

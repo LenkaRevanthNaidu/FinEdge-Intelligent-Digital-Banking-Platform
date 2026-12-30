@@ -1,5 +1,6 @@
 package com.finedge.notification.service;
 
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotNull;
 import java.time.Duration;
 import java.util.Locale;
@@ -9,7 +10,7 @@ import org.springframework.validation.annotation.Validated;
 
 /**
  * Typed view of finedge.mail.* in application.yml. Without settings every mail goes to Mailpit, a test
- * inbox on this computer.
+ * inbox on this computer. fraudAlertAddress is the bank's own inbox for suspicious transfers, empty for none.
  */
 @Validated
 @ConfigurationProperties("finedge.mail")
@@ -19,6 +20,7 @@ public record MailProperties(
         Integer port,
         String username,
         String password,
+        @Email String fraudAlertAddress,
         @NotNull Duration maxAge) {
 
     /** Only the computer itself, or the container named mailpit. Neither passes a mail on. */
@@ -27,6 +29,7 @@ public record MailProperties(
     public MailProperties {
         host = clean(host).isEmpty() ? "localhost" : clean(host).toLowerCase(Locale.ROOT);
         username = clean(username);
+        fraudAlertAddress = clean(fraudAlertAddress);
         // Google shows an app password in groups of four, and copying can bring special spaces along.
         password = clean(password).replaceAll("[^\\x21-\\x7E]", "");
         if (port == null) {

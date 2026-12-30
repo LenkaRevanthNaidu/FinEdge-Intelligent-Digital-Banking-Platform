@@ -215,6 +215,24 @@ class EmailIT extends BankingIT {
         assertThat(balance(ravi)).isEqualByComparingTo("10.00");
     }
 
+    @Test
+    void aSuspiciousTransferIsReportedToTheBanksInboxAndANormalOneIsNot() throws Exception {
+        Holder asha = holder("90000.00");
+        Holder ravi = holder("0.00");
+        addBeneficiary(asha, ravi.accountNumber()).andExpect(status().isCreated());
+        transfer(asha, ravi.accountNumber(), newKey(), "100.00").andExpect(status().isCreated());
+        String reference = read(transfer(asha, ravi.accountNumber(), newKey(), "51234.00")
+                .andExpect(status().isCreated()).andReturn(), "$.transactionId");
+        String subject = "Suspicious transfer of \u20b951234.00";
+        eventually(() -> assertThat(subjects(FRAUD_INBOX)).contains(subject));
+        assertThat(textOf(FRAUD_INBOX, subject)).contains(reference).contains("Why: high value")
+                .contains("From: Asha Rao, account ****" + lastFour(asha))
+                .contains("To: Asha Rao, account ****" + lastFour(ravi))
+                .doesNotContain(asha.accountNumber()).doesNotContain(ravi.accountNumber());
+        assertThat(subjects(FRAUD_INBOX)).doesNotContain("Suspicious transfer of \u20b9100.00");
+        assertThat(subjects(emailOf(asha))).doesNotContain(subject);
+    }
+
     private ResultActions askForReset(String email) throws Exception {
         return postJson("/api/v1/auth/password-reset", "{\"email\":\"" + email + "\"}");
     }

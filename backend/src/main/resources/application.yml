@@ -122,6 +122,7 @@ finedge:
     port: ${MAIL_PORT:}          # empty: 1025 for Mailpit, 587 for a real mail server
     username: ${MAIL_USERNAME:}  # these two are used only with a real MAIL_HOST
     password: ${MAIL_PASSWORD:}
+    fraud-alert-address: ${FRAUD_ALERT_EMAIL:}   # the bank's own inbox for suspicious transfers. Empty: no such mail
     max-age: 24h                 # older events cause no mail, for example after Kafka was off for days
     attempts: 5                  # the first try and four retries, then the dead-letter topic
     retry-delay-ms: 30000

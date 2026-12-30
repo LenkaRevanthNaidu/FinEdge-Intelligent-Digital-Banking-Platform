@@ -1,6 +1,8 @@
 package com.finedge.fraud.api;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 /** Kafka events of this module. Add fields if needed, but do not rename or remove any. */
@@ -8,7 +10,10 @@ public interface FraudEvents {
 
     String TOPIC = "finedge.fraud";
 
-    record FraudAlertRaised(UUID alertId, UUID customerUserId, BigDecimal amount, int riskScore) {
+    /** Everything after riskScore is null in events that were written before 30 December 2026. */
+    record FraudAlertRaised(UUID alertId, UUID customerUserId, BigDecimal amount, int riskScore, UUID transactionId,
+                            String fromAccountNumber, UUID receiverUserId, String toAccountNumber,
+                            Instant transferredAt, List<String> reasons) {
     }
 
     record AccountFrozenForFraud(UUID alertId, UUID customerUserId) {

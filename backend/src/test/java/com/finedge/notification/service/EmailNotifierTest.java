@@ -82,6 +82,16 @@ class EmailNotifierTest {
     }
 
     @Test
+    void aFraudMailGoesOnlyToTheInboxInTheSettings() {
+        when(composer.compose(EVENT)).thenReturn(List.of(EmailDraft.toTheBank(mail("fraud-alert", null))));
+        notifier(settings(true, "smtp.gmail.com")).handle(EVENT);
+        verifyNoInteractions(sender);
+        notifier(settings(true, "smtp.gmail.com", " bank-inbox@example.com ")).handle(EVENT);
+        verify(sender).send(eq("bank-inbox@example.com"), any());
+        verifyNoInteractions(emails);
+    }
+
+    @Test
     void nothingIsSentWhenSwitchedOffOrTooOld() {
         notifier(settings(false, "")).handle(EVENT);
         notifier(settings(true, "")).handle(eventAt(NOW.minus(Duration.ofHours(25))));
@@ -98,7 +108,7 @@ class EmailNotifierTest {
 
     @Test
     void gmailSettingsAloneSendNothingToGmail() {
-        MailProperties onlyLogin = new MailProperties(true, "", null, "me@example.com", "abcd efgh\u00a0ijkl",
+        MailProperties onlyLogin = new MailProperties(true, "", null, "me@example.com", "abcd efgh\u00a0ijkl", "",
                 Duration.ofHours(24));
         assertThat(onlyLogin.testInbox()).isTrue();
         assertThat(onlyLogin.port()).isEqualTo(1025);
@@ -112,7 +122,11 @@ class EmailNotifierTest {
     }
 
     private static MailProperties settings(boolean enabled, String host) {
-        return new MailProperties(enabled, host, null, "bank@example.com", "secret",
+        return settings(enabled, host, "");
+    }
+
+    private static MailProperties settings(boolean enabled, String host, String fraudInbox) {
+        return new MailProperties(enabled, host, null, "bank@example.com", "secret", fraudInbox,
                 Duration.ofHours(24));
     }
 
