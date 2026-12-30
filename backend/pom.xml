@@ -24,6 +24,7 @@
         <archunit.version>1.4.1</archunit.version>
         <spring-ai.version>1.1.8</spring-ai.version>   <!-- 2.x needs Spring Boot 4 -->
         <local-embeddings.version>1.25.1-beta35</local-embeddings.version>
+        <jacoco.version>0.8.16</jacoco.version>
     </properties>
 
     <dependencyManagement>
@@ -161,6 +162,26 @@
                         <goals>
                             <goal>integration-test</goal>
                             <goal>verify</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- Notes which lines the tests run. `mvnw verify` writes target/site/jacoco (open index.html). -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>${jacoco.version}</version>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>verify</phase>   <!-- after the integration tests, so they count too -->
+                        <goals>
+                            <goal>report</goal>
                         </goals>
                     </execution>
                 </executions>

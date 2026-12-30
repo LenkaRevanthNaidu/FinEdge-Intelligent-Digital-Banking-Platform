@@ -15,6 +15,7 @@ concurrency:                     # a newer push to a pull request stops the olde
   cancel-in-progress: true
 
 # The first three jobs run at the same time, each on its own new computer. Publish waits for all of them.
+# Code quality reads the results of the two test jobs.
 jobs:
   backend:
     name: Backend tests
@@ -34,6 +35,16 @@ jobs:
           cache: maven           # keeps downloaded libraries until pom.xml changes
       # Fast tests, then the integration tests. Testcontainers starts PostgreSQL, Kafka and Redis itself.
       - run: ./mvnw -B -ntp verify
+      # For the code quality job: the compiled classes and the note of which lines the tests ran.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: backend-results
+          path: |
+            backend/target/classes
+            backend/target/test-classes
+            backend/target/site/jacoco/jacoco.xml
+          retention-days: 1
+          if-no-files-found: error
 
   frontend:
     name: Website checks
@@ -53,8 +64,14 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --no-audit --no-fund
       - run: npm run lint
-      - run: npm test
+      - run: npm run test:coverage
       - run: npm run build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: frontend-results
+          path: frontend/coverage/lcov.info
+          retention-days: 1
+          if-no-files-found: error
 
   docker:
     name: Docker images
@@ -105,6 +122,51 @@ jobs:
           compression-level: 0   # it is compressed already
           retention-days: 1
           if-no-files-found: error
+
+  # Sends the code and the test results to SonarQube Cloud. Until SONAR_TOKEN exists, and for pull requests from
+  # forks (GitHub gives them no secrets), it only says so and stays green. docs/SONARQUBE-LESSON.md has the setup.
+  # A failed quality gate makes this check red, but does not stop Publish.
+  quality:
+    name: Code quality
+    needs: [backend, frontend]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      HAS_TOKEN: ${{ secrets.SONAR_TOKEN != '' }}      # true or false, never the token itself
+    steps:
+      - name: No token, no scan
+        if: env.HAS_TOKEN != 'true'
+        run: echo "Skipped, because there is no SONAR_TOKEN secret. See docs/SONARQUBE-LESSON.md." | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@v6
+        if: env.HAS_TOKEN == 'true'
+        with:
+          persist-credentials: false
+          fetch-depth: 0         # the whole history, so SonarQube knows which lines are new
+      - uses: actions/setup-java@v5
+        if: env.HAS_TOKEN == 'true'
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - uses: actions/download-artifact@v8
+        if: env.HAS_TOKEN == 'true'
+        with:
+          name: backend-results
+          path: backend/target
+      - uses: actions/download-artifact@v8
+        if: env.HAS_TOKEN == 'true'
+        with:
+          name: frontend-results
+          path: frontend/coverage
+      - name: Collect the libraries the Java rules look at
+        if: env.HAS_TOKEN == 'true'
+        run: ./mvnw -B -ntp dependency:copy-dependencies
+        working-directory: backend
+      - name: Scan and wait for the quality gate
+        if: env.HAS_TOKEN == 'true'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}      # only this step can read it
+        run: npx --yes @sonar/scan@5.1.0 -Dsonar.qualitygate.wait=true
 
   publish:
     name: Publish images

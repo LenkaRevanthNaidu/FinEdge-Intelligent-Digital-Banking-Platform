@@ -2,6 +2,7 @@ package com.finedge.assistant.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -25,5 +26,11 @@ class PersonalDataTest {
             "Is ₹1,00,00,000 too much?", "What is KYC2024?"})
     void keepsAmounts(String typed) {
         assertThat(PersonalData.mask(typed)).isEqualTo(typed);
+    }
+
+    @Test
+    void survivesVeryLongText() {
+        assertThat(PersonalData.mask("1 ".repeat(100_000).strip())).isEqualTo("[hidden number]");
+        assertThat(PersonalData.mask("a@b" + ".c".repeat(100_000))).isEqualTo("[hidden email]");
     }
 }

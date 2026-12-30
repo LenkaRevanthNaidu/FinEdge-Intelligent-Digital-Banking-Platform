@@ -56,6 +56,7 @@ A new page needs one file in `pages/` and one line in `routes.jsx`.
 | Which containers run, ports, memory limits, addresses between containers | `docker-compose.yml`, the profile `app` holds backend and frontend |
 | How the images are built, Java's memory settings | `backend/Dockerfile`, `frontend/Dockerfile` |
 | Tests on GitHub, publishing the images after a merge | `.github/workflows/ci.yml` |
+| What SonarQube scans | `sonar-project.properties` |
 | Running the published images instead of building | `docker-compose.published.yml` |
 | Website files, passing `/api` on, upload size | `frontend/nginx.conf.template` |
 | Kubernetes: copies, memory, disks, which image version | `deploy/helm/finedge/values.yaml` and `Chart.yaml`, one file per program in `templates/` |

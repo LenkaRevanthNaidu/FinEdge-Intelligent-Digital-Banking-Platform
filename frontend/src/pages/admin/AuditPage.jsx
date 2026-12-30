@@ -47,7 +47,7 @@ export function AuditPage() {
 
 function Filters({ filters, filtered, actions, onChange }) {
   // The chosen action stays selectable while the list is loading, or if it was never recorded.
-  const options = [...new Set([...actions, filters.action].filter(Boolean))].sort()
+  const options = [...new Set([...actions, filters.action].filter(Boolean))].sort((a, b) => a.localeCompare(b))
   return (
     <form className="filters" onSubmit={(event) => {
       event.preventDefault()

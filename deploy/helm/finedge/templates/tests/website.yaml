@@ -28,4 +28,7 @@ spec:
           # Through nginx to Spring Boot. Without a login the right answer is 401.
           test "$(curl -s -o /dev/null -w '%{http_code}' "$SITE/api/v1/accounts")" = 401
           echo "The API answers and asks for a login."
+      resources:
+        requests: { cpu: 10m, memory: 16Mi }
+        limits: { memory: 64Mi }
       {{- include "finedge.locked" . | nindent 6 }}
