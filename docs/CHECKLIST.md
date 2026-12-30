@@ -63,6 +63,7 @@
 - [x] SonarQube: scan of the whole repository with test coverage, 6 of 29 findings repaired ([lesson](SONARQUBE-LESSON.md)). SonarQube Cloud starts once the `SONAR_TOKEN` secret exists
 - [x] Helm chart for Kubernetes, run on Kind: crash, update, rollback and reinstall tested ([lesson](KUBERNETES-LESSON.md))
 - [x] AWS design, prices and steps ([lesson](AWS-LESSON.md)). Nothing created. Commands tried against an imitation of AWS only
+- [x] Mails after a login and when money moves, through Kafka, only to allowed addresses ([lesson](EMAIL-LESSON.md))
 - [ ] Final docs, interview notes
 
 ## Cut first if time runs out
@@ -101,6 +102,8 @@ Charts, role-editing screens, SNS/SQS code. **Never cut:** ledger correctness, p
 - Fraud rules look at a transfer after it is made. Only the one-time code comes before it. Quick transfers after the fifth each raise their own alert.
 - A bank employee can unfreeze an account that a fraud analyst froze.
 - Dead-letter messages are logged and kept in Kafka, but there is no screen to send them again.
+- Mails were tested with Mailpit and with an imitation of a real mail server, not with Gmail. Loan payments cause no mail.
+- A mail can arrive twice if the server stops between sending it and saving that it was sent.
 - Old outbox and processed-event rows are never deleted.
 - Kafka and Redis have no password. Compose opens their ports to this computer only.
 - The Helm chart runs one PostgreSQL and one Kafka without copies or backups, and has no public address with HTTPS.

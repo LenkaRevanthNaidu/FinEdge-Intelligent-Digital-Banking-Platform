@@ -1,5 +1,7 @@
 package com.finedge.auth.service;
 
+import com.finedge.auth.api.AuthEvents;
+import com.finedge.auth.api.AuthEvents.CustomerLoggedIn;
 import com.finedge.auth.config.SecurityProperties;
 import com.finedge.auth.domain.RefreshToken;
 import com.finedge.auth.domain.RefreshTokenRepository;
@@ -7,6 +9,7 @@ import com.finedge.auth.domain.RoleName;
 import com.finedge.auth.domain.User;
 import com.finedge.auth.domain.UserRepository;
 import com.finedge.common.audit.AuditService;
+import com.finedge.common.messaging.EventOutbox;
 import com.finedge.customer.api.CustomerOnboarding;
 import com.finedge.customer.api.CustomerOnboarding.NewCustomer;
 import java.time.Clock;
@@ -36,13 +39,14 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
     private final AuditService audit;
+    private final EventOutbox outbox;
     private final SecurityProperties properties;
     private final Clock clock;
     private final String dummyHash;
 
     AuthService(UserAccounts userAccounts, UserRepository users, RefreshTokenRepository refreshTokens,
                 CustomerOnboarding customerOnboarding, PasswordEncoder passwordEncoder, TokenService tokenService,
-                AuditService audit, SecurityProperties properties, Clock clock) {
+                AuditService audit, EventOutbox outbox, SecurityProperties properties, Clock clock) {
         this.userAccounts = userAccounts;
         this.users = users;
         this.refreshTokens = refreshTokens;
@@ -50,6 +54,7 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
         this.audit = audit;
+        this.outbox = outbox;
         this.properties = properties;
         this.clock = clock;
         this.dummyHash = passwordEncoder.encode(UUID.randomUUID().toString());
@@ -93,6 +98,9 @@ public class AuthService {
             users.clearFailedLogins(user.getId());
         }
         audit.record(user.getId(), "LOGIN_SUCCEEDED", "USER", user.getId(), Map.of());
+        if (user.roleNames().contains(RoleName.CUSTOMER)) {
+            outbox.add(AuthEvents.TOPIC, user.getId(), new CustomerLoggedIn(user.getId()));
+        }
         return issue(user, UUID.randomUUID(), now, now.plus(properties.refreshTokenTtl()));
     }
 

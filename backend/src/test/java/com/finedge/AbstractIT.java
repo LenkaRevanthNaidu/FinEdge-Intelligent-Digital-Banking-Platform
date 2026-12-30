@@ -37,7 +37,7 @@ import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.lifecycle.Startables;
 import org.testcontainers.utility.DockerImageName;
 
-/** Starts the whole application against real, disposable PostgreSQL, Kafka and Redis servers shared by all *IT classes. */
+/** Starts the whole application against real, disposable PostgreSQL, Kafka, Redis and mail servers shared by all *IT classes. */
 @SpringBootTest
 @AutoConfigureMockMvc
 public abstract class AbstractIT {
@@ -53,13 +53,17 @@ public abstract class AbstractIT {
     private static final GenericContainer<?> REDIS =
             new GenericContainer<>("redis:7.4-alpine").withExposedPorts(6379);
 
+    /** Chaos lets a test make the mail server refuse mails. */
+    protected static final GenericContainer<?> MAILPIT = new GenericContainer<>("axllent/mailpit:v1.35.1")
+            .withEnv("MP_ENABLE_CHAOS", "true").withEnv("MP_MAX_MESSAGES", "0").withExposedPorts(1025, 8025);
+
     protected static final FakeRazorpay RAZORPAY = new FakeRazorpay();
     protected static final FakeLlm LLM = new FakeLlm();
 
     static {
         // Tests do not run FinEdgeApplication.main, so they set the time zone themselves.
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
-        Startables.deepStart(POSTGRES, KAFKA, REDIS).join();
+        Startables.deepStart(POSTGRES, KAFKA, REDIS, MAILPIT).join();
     }
 
     @Autowired
@@ -80,6 +84,9 @@ public abstract class AbstractIT {
         registry.add("finedge.messaging.consumer-retry-delay-ms", () -> "100");
         registry.add("finedge.security.jwt-secret", () -> "dGVzdC1vbmx5LXNlY3JldC10aGF0LWlzLWxvbmctZW5vdWdoLTEyMw==");
         registry.add("finedge.security.refresh-cookie-secure", () -> "true");
+        registry.add("finedge.mail.host", MAILPIT::getHost);
+        registry.add("finedge.mail.port", () -> MAILPIT.getMappedPort(1025));
+        registry.add("finedge.mail.retry-delay-ms", () -> "500");
         registry.add("finedge.razorpay.base-url", RAZORPAY::url);
         registry.add("finedge.razorpay.key-id", () -> FakeRazorpay.KEY_ID);
         registry.add("finedge.razorpay.key-secret", () -> FakeRazorpay.KEY_SECRET);

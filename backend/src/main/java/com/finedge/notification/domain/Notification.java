@@ -11,7 +11,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 
-/** A message inside the app. Nothing is sent by email or SMS. */
+/** A message inside the app. EmailNotifier sends mails. */
 @Entity
 @Table(name = "notifications")
 public class Notification {

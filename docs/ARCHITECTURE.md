@@ -30,6 +30,7 @@ flowchart LR
     API -->|outbox events| KAFKA[["Kafka"]]
     KAFKA -->|own consumer group| FRAUD
     KAFKA -->|own consumer group| NOTE
+    NOTE -->|SMTP| MAIL["Mailpit test inbox, or Gmail for allowed addresses"]
     AI -->|question and policy text| LLM["Groq free plan, or Ollama locally"]
 ```
 

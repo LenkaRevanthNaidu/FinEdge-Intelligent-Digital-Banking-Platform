@@ -4,7 +4,7 @@ Written for someone who knows Laravel. All numbers were measured on 29 Dec 2026 
 
 ## 1. What we built and why
 
-Until now Docker ran only PostgreSQL, Kafka and Redis. You started Spring Boot in IntelliJ and React with npm. Now one command starts all five:
+Until now Docker ran only PostgreSQL, Kafka and Redis. You started Spring Boot in IntelliJ and React with npm. Now one command starts everything (Mailpit, the test inbox for [mails](EMAIL-LESSON.md), came later):
 
 ```bash
 docker compose --profile app up -d --build --wait
@@ -58,7 +58,7 @@ Every other address gets a file. `/transfers` is no file, so nginx sends `index.
 
 **Memory.** The backend may use 640 MB. Java takes 35% of that for its heap, where your objects live. The rest is for classes, threads and the AI model, which sit outside the heap. A Java heap of 100% would get the container killed.
 
-**Profiles.** `docker compose up -d --wait` still starts only the three helpers, for work in IntelliJ. The profile `app` adds the other two.
+**Profiles.** `docker compose up -d --wait` still starts only the helpers, for work in IntelliJ. The profile `app` adds the other two.
 
 ## 6. Memory on a small PC
 
@@ -69,14 +69,15 @@ Every other address gets a file. `/transfers` is no file, so nginx sends `index.
 | postgres | about 50 MB |
 | frontend | about 5 MB |
 | redis | about 5 MB |
+| mailpit | about 11 MB |
 
-Docker Desktop itself needs memory too. On a PC with 8 GB, close IntelliJ first. To save 200 MB, leave Kafka and Redis out:
+Docker Desktop itself needs memory too. On a PC with 8 GB, close IntelliJ first. To save 200 MB, leave Kafka, Redis and Mailpit out:
 
 ```bash
 docker compose up -d --build --wait backend frontend
 ```
 
-Notifications and fraud alerts then wait in the database. To bring them back, run `docker compose up -d --wait kafka redis` and then `docker compose restart backend`. The restart is needed, because the backend looks up Kafka's address only when it starts. The waiting events can take up to a minute.
+Notifications, mails and fraud alerts then wait in the database. To bring them back, run `docker compose up -d --wait kafka redis mailpit` and then `docker compose restart backend`. The restart is needed, because the backend looks up Kafka's address only when it starts. The waiting events can take up to a minute.
 
 ## 7. Laravel to Docker
 
