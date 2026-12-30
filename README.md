@@ -15,6 +15,7 @@ A portfolio **simulation** of a digital bank. It never touches real money or rea
 - [Daily bank job lesson: interest, overdue loans and late fees](docs/DAY-END-LESSON.md)
 - [Reversal lesson: undoing a wrong or stolen transfer](docs/REVERSALS-LESSON.md)
 - [One-time code lesson: a check before risky transfers](docs/OTP-LESSON.md)
+- [Mockito lesson: testing one class alone](docs/MOCKITO-LESSON.md)
 - [Docker lesson: the whole bank with one command](docs/DOCKER-LESSON.md)
 - [CI lesson: GitHub runs the tests for you](docs/CI-LESSON.md)
 - [CD lesson: every merge publishes tested images](docs/CD-LESSON.md)
