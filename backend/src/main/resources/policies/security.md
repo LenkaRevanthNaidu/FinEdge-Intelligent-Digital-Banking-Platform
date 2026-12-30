@@ -1,7 +1,7 @@
 # Security and fraud
 
 ## Password and login
-Never tell anyone your password or a one-time code. Bank staff will never ask for them. After {number:finedge.security.max-failed-logins} wrong passwords the login is locked for {time:finedge.security.lock-duration}. A forgotten password cannot be reset on the website.
+Never tell anyone your password or a one-time code. Bank staff will never ask for them. After {number:finedge.security.max-failed-logins} wrong passwords the login is locked for {time:finedge.security.lock-duration}. For a forgotten password, choose "Forgot password?" on the login page. If your email address is confirmed, you get a link that works once within {time:finedge.password-reset.valid-for}.
 
 ## Suspicious transfers
 The bank checks every transfer for signs of fraud. Such signs are a very high amount, many transfers within a few minutes, a large transfer to a new beneficiary, or a transfer that almost empties the account. A fraud analyst then looks at the transfer. The analyst can freeze the account while checking.

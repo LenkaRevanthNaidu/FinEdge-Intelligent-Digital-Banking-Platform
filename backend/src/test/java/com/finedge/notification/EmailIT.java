@@ -1,11 +1,13 @@
 package com.finedge.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.finedge.BankingIT;
 import com.jayway.jsonpath.JsonPath;
+import jakarta.servlet.http.Cookie;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -15,6 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -132,6 +135,103 @@ class EmailIT extends BankingIT {
         inParallel(Collections.nCopies(8, () -> confirm(customer, wrong).andReturn().getResponse().getStatus()));
         confirm(customer, code).andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("EMAIL_CODE_EXPIRED"));
+    }
+
+    @Test
+    void aForgottenPasswordIsReplacedWithTheLinkFromTheMail() throws Exception {
+        String email = newEmail();
+        register(email).andExpect(status().isCreated());
+        Cookie oldLogin = refreshCookie(email);
+        askForReset(email).andExpect(status().isAccepted());
+        askForReset(email.toUpperCase(Locale.ROOT)).andExpect(status().isAccepted());
+        eventually(() -> assertThat(resetTokens(email)).hasSize(2));
+        String token = resetTokens(email).getFirst();
+        String other = resetTokens(email).getLast();
+
+        // Too short, too many bytes, invented: refused, and the link still works afterwards.
+        reset(token, "short").andExpect(status().isBadRequest());
+        reset(token, "\u20ac".repeat(30)).andExpect(jsonPath("$.code").value("PASSWORD_TOO_LONG"));
+        reset("invented", "a-brand-new-password").andExpect(jsonPath("$.code").value("RESET_LINK_EXPIRED"));
+
+        List<Integer> answers = inParallel(Collections.nCopies(4,
+                () -> reset(token, "a-brand-new-password").andReturn().getResponse().getStatus()));
+        assertThat(answers).containsOnlyOnce(204);
+        reset(other, "yet-another-password").andExpect(jsonPath("$.code").value("RESET_LINK_EXPIRED"));
+        login(email, PASSWORD).andExpect(status().isUnauthorized());
+        login(email, "a-brand-new-password").andExpect(status().isOk());
+        mvc.perform(post("/api/v1/auth/refresh").cookie(oldLogin)).andExpect(status().isUnauthorized());
+        eventually(() -> assertThat(subjects(email)).contains("Your FinEdge password was changed"));
+        assertThat(jdbc.sql("select count(*) from outbox_events where payload like '%' || ? || '%'").param(token)
+                .query(Long.class).single()).isZero();
+    }
+
+    @Test
+    void askingForAResetTellsNothingAndIsLimited() throws Exception {
+        String unknown = newEmail();
+        String known = newEmail();
+        register(known).andExpect(status().isCreated());
+        String answer = askForReset(unknown).andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString();
+        for (int i = 0; i < 5; i++) {
+            assertThat(askForReset(known).andExpect(status().isAccepted()).andReturn().getResponse()
+                    .getContentAsString()).isEqualTo(answer);
+        }
+        assertThat(jdbc.sql("""
+                select count(*) from password_resets r join users u on u.id = r.user_id where u.email = ?""")
+                .param(known).query(Long.class).single()).isEqualTo(3);
+    }
+
+    @Test
+    void aResetAlsoEndsTheLockAfterWrongPasswords() throws Exception {
+        String email = newEmail();
+        register(email).andExpect(status().isCreated());
+        for (int i = 0; i < 5; i++) {
+            login(email, "wrong-password-here").andExpect(status().isUnauthorized());
+        }
+        login(email, PASSWORD).andExpect(status().isUnauthorized());
+        askForReset(email).andExpect(status().isAccepted());
+        eventually(() -> assertThat(resetTokens(email)).hasSize(1));
+        reset(resetTokens(email).getFirst(), "a-brand-new-password").andExpect(status().isNoContent());
+        login(email, "a-brand-new-password").andExpect(status().isOk());
+    }
+
+    @Test
+    void aConfirmedCustomerGetsTheTransferCodeByMailAndNotOnTheScreen() throws Exception {
+        Holder asha = holder("500.00");
+        Holder ravi = holder("0.00");
+        String email = emailOf(asha);
+        jdbc.sql("update users set email_confirmed_at = now() where email = ?").param(email).update();
+        addNewBeneficiary(asha, ravi.accountNumber()).andExpect(status().isCreated());
+        String key = newKey();
+        sendCode(asha, ravi.accountNumber(), key, "10.00").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.simulatedSms").doesNotExist()).andExpect(jsonPath("$.emailedTo").value(email));
+        String subject = "Your code for a FinEdge transfer";
+        eventually(() -> assertThat(subjects(email)).contains(subject));
+        String text = textOf(email, subject);
+        assertThat(text).contains("\u20b910.00").contains("****" + lastFour(ravi)).doesNotContain(ravi.accountNumber());
+        String code = text.split("Your code: ")[1].substring(0, 6);
+        transfer(asha, ravi.accountNumber(), key, "10.00", code.equals("000000") ? "000001" : "000000")
+                .andExpect(jsonPath("$.code").value("OTP_WRONG"));
+        transfer(asha, ravi.accountNumber(), key, "10.00", code).andExpect(status().isCreated());
+        assertThat(balance(ravi)).isEqualByComparingTo("10.00");
+    }
+
+    private ResultActions askForReset(String email) throws Exception {
+        return postJson("/api/v1/auth/password-reset", "{\"email\":\"" + email + "\"}");
+    }
+
+    private ResultActions reset(String token, String password) throws Exception {
+        return postJson("/api/v1/auth/password-reset/confirm",
+                "{\"token\":\"%s\",\"password\":\"%s\"}".formatted(token, password));
+    }
+
+    private List<String> resetTokens(String email) throws Exception {
+        List<String> ids = JsonPath.read(search(email),
+                "$.messages[?(@.Subject == 'Choose a new FinEdge password')].ID");
+        List<String> tokens = new ArrayList<>();
+        for (String id : ids) {
+            tokens.add(text(id).split("http://localhost:5173/reset-password#token=")[1].split("\\s")[0]);
+        }
+        return tokens;
     }
 
     private ResultActions confirm(String customer, String code) throws Exception {

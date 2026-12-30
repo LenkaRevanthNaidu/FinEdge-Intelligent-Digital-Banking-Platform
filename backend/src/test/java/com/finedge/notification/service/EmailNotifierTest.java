@@ -12,12 +12,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.finedge.auth.api.AuthEvents.EmailConfirmationRequested;
-import com.finedge.auth.api.EmailCodes;
 import com.finedge.auth.api.UserEmails;
 import com.finedge.auth.api.UserEmails.Address;
 import com.finedge.common.messaging.EventEnvelope;
-import com.finedge.common.messaging.EventReader;
 import com.finedge.common.messaging.ProcessedEvents;
 import java.time.Clock;
 import java.time.Duration;
@@ -49,17 +46,14 @@ class EmailNotifierTest {
     @Mock
     private UserEmails emails;
     @Mock
-    private EmailCodes codes;
-    @Mock
-    private EventReader reader;
-    @Mock
     private ProcessedEvents processed;
     @Mock
     private EmailSender sender;
 
     @BeforeEach
     void aTransferBetweenTwoCustomers() {
-        lenient().when(composer.compose(any())).thenReturn(List.of(mail("debit", SENDER), mail("credit", RECEIVER)));
+        lenient().when(composer.compose(any())).thenReturn(List.of(EmailDraft.of(mail("debit", SENDER)),
+                EmailDraft.of(mail("credit", RECEIVER))));
         lenient().when(emails.addressOf(SENDER)).thenReturn(Optional.of(new Address("me@example.com", true)));
         lenient().when(emails.addressOf(RECEIVER)).thenReturn(Optional.of(new Address("stranger@example.com", false)));
         lenient().when(processed.markFirstTime(anyString(), any())).thenReturn(true);
@@ -81,13 +75,9 @@ class EmailNotifierTest {
 
     @Test
     void anUnconfirmedAddressStillGetsItsConfirmationCode() {
-        UUID confirmation = UUID.randomUUID();
-        EventEnvelope request = new EventEnvelope(UUID.randomUUID(), "EmailConfirmationRequested", NOW, null);
-        when(reader.data(request, EmailConfirmationRequested.class))
-                .thenReturn(new EmailConfirmationRequested(RECEIVER, confirmation));
-        when(codes.newCode(confirmation)).thenReturn(Optional.of("123456"));
-        when(composer.confirmation(RECEIVER, "123456")).thenReturn(mail("confirmation", RECEIVER));
-        notifier(settings(true, "smtp.gmail.com")).handle(request);
+        when(composer.compose(EVENT)).thenReturn(List.of(new EmailDraft("confirmation", RECEIVER, false,
+                () -> Optional.of(mail("confirmation", RECEIVER)))));
+        notifier(settings(true, "smtp.gmail.com")).handle(EVENT);
         verify(sender).send(eq("stranger@example.com"), any());
     }
 
@@ -117,7 +107,7 @@ class EmailNotifierTest {
     }
 
     private EmailNotifier notifier(MailProperties properties) {
-        return new EmailNotifier(properties, composer, emails, codes, reader, processed, sender,
+        return new EmailNotifier(properties, composer, emails, processed, sender,
                 TransactionOperations.withoutTransaction(), Clock.fixed(NOW, ZoneOffset.UTC));
     }
 

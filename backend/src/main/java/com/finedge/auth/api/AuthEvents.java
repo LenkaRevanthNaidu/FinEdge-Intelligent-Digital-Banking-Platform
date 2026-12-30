@@ -13,4 +13,10 @@ public interface AuthEvents {
 
     record EmailConfirmationRequested(UUID userId, UUID confirmationId) {
     }
+
+    record PasswordResetRequested(UUID userId, UUID resetId) {
+    }
+
+    record PasswordChanged(UUID userId) {
+    }
 }

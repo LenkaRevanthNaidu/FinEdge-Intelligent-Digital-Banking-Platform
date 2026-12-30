@@ -22,6 +22,10 @@ public interface TransactionEvents {
                             boolean betweenOwnAccounts) {
     }
 
+    /** The customer confirmed the email address, so the one-time code goes there. The code itself is not in here. */
+    record TransferCodeRequested(UUID userId, UUID otpId, BigDecimal amount, String toAccountNumber) {
+    }
+
     record DepositCompleted(UUID transactionId, UUID receiverUserId, String toAccountNumber, BigDecimal amount) {
     }
 

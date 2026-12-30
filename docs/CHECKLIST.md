@@ -64,6 +64,8 @@
 - [x] Helm chart for Kubernetes, run on Kind: crash, update, rollback and reinstall tested ([lesson](KUBERNETES-LESSON.md))
 - [x] AWS design, prices and steps ([lesson](AWS-LESSON.md)). Nothing created. Commands tried against an imitation of AWS only
 - [x] Mails after a login and when money moves, through Kafka, only to addresses that the customer confirmed with a code ([lesson](EMAIL-LESSON.md))
+- [x] Forgot password: a link by mail, once, for a short time
+- [x] Transfer code by mail for customers with a confirmed address
 - [ ] Final docs, interview notes
 
 ## Cut first if time runs out
@@ -79,7 +81,7 @@ Charts, role-editing screens, SNS/SQS code. **Never cut:** ledger correctness, p
 - Reading the audit records is not recorded itself.
 - An access token keeps working for up to 10 minutes after logout or after an account is disabled.
 - Registration says when an email is taken. A production bank would confirm by email instead.
-- There is no per-IP rate limit, password reset.
+- There is no per-IP rate limit. A user who never confirmed the email address cannot reset a forgotten password, and staff have no page to confirm theirs.
 - A refund made in Razorpay's dashboard does not take the money back out of the FinEdge account.
 - An order that was never paid stays pending in the customer's list.
 - An unfinished instalment order is tied to the Razorpay account that created it. After changing to keys of another Razorpay account, pay that instalment from a FinEdge account.
@@ -96,7 +98,9 @@ Charts, role-editing screens, SNS/SQS code. **Never cut:** ledger correctness, p
 - The daily job collects a whole instalment or nothing. It takes no part payments, and loans are not marked as bad debt after 90 days.
 - Savings interest has no tax deduction (TDS). If the job catches up after a month end, the days it missed do not yet earn interest on the interest paid for that month.
 - Days closed ahead of time cannot be taken back. Set `DAY_END_SIMULATION=false` to switch this off.
-- The one-time code is shown on the same screen as the transfer, so it proves nothing about who is there. A real bank sends it to a phone.
+- Without a confirmed email address, the one-time code is shown on the same screen as the transfer, so it proves nothing about who is there.
+- The reset link and the transfer code go to the same inbox, so whoever controls it controls both.
+- Without Kafka, a customer with a confirmed address gets no transfer code.
 - Several transfers below 25,000 to a known beneficiary need no code. Only the daily limit and the fraud rules watch their total.
 - Old one-time code rows are never deleted.
 - Fraud rules look at a transfer after it is made. Only the one-time code comes before it. Quick transfers after the fifth each raise their own alert.

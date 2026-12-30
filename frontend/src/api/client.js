@@ -52,6 +52,15 @@ export async function register(details) {
   return read(await send('POST', '/auth/register', details))
 }
 
+export async function requestPasswordReset(email) {
+  const response = await send('POST', '/auth/password-reset', { email })
+  if (!response.ok) throw await toError(response)
+}
+
+export async function resetPassword(token, password) {
+  return read(await send('POST', '/auth/password-reset/confirm', { token, password }))
+}
+
 export async function logout() {
   await exclusive(async () => {
     const response = await send('POST', '/auth/logout')

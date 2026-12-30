@@ -110,10 +110,10 @@ Open <http://localhost:8080/swagger-ui.html>.
 ```bash
 cd backend
 ./mvnw test      # 69 fast tests, no Docker needed
-./mvnw verify    # also 145 integration tests against a real PostgreSQL, Kafka, Redis and Mailpit, needs Docker
+./mvnw verify    # also 151 integration tests against a real PostgreSQL, Kafka, Redis and Mailpit, needs Docker
 
 cd ../frontend
-npm test         # 45 tests, no backend needed
+npm test         # 49 tests, no backend needed
 npm run lint
 ```
 
@@ -178,6 +178,7 @@ npx newman run docs/postman/FinEdge.postman_collection.json --working-dir docs/p
 | `GET /loans/review?status=`, `POST /loans/{id}/approve`, `.../reject` | Loan officer |
 | `GET /fraud/alerts?status=`, `GET /fraud/alerts/{id}`, `POST .../investigate`, `.../freeze-account`, `.../close`, `.../return-money` (needs an `Idempotency-Key` header) | Fraud analyst |
 | `POST /transfers/{id}/reversals` (needs an `Idempotency-Key` header) | Employee assigned to the sender |
+| `POST /auth/password-reset` (asks for a link), `POST /auth/password-reset/confirm` | Everyone |
 | `GET /email-confirmation`, `POST /email-confirmation` (sends a code), `POST /email-confirmation/confirm` | Any logged-in user, own address only |
 | `GET /notifications`, `GET /notifications/unread-count`, `POST /notifications/{id}/read` | Any logged-in user, own only |
 | `GET /payments/settings`, `GET`, `POST /payments/orders`, `POST /payments/orders/{id}/confirm`, `.../check` | Customer, own only |

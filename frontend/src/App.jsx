@@ -2,8 +2,10 @@ import { Link, Navigate, Route, Routes } from 'react-router'
 import { useUser } from './auth/session.js'
 import { Layout } from './components/Layout.jsx'
 import { Empty, PageHeader } from './components/ui.jsx'
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage.jsx'
 import { LoginPage } from './pages/LoginPage.jsx'
 import { RegisterPage } from './pages/RegisterPage.jsx'
+import { ResetPasswordPage } from './pages/ResetPasswordPage.jsx'
 import { pagesFor } from './routes.jsx'
 
 /**
@@ -16,6 +18,8 @@ export function App() {
     return (
       <Routes>
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
         {/* Any other address shows the login form. A login always opens the dashboard. */}
         <Route path="*" element={<LoginPage />} />
       </Routes>
@@ -24,6 +28,8 @@ export function App() {
   const pages = pagesFor(user)
   return (
     <Routes>
+      {/* The link in the mail must also open where somebody is logged in. */}
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       {/* The key throws away everything on screen when another user logs in. */}
       <Route key={user.id} element={<Layout key={user.id} pages={pages} />}>
         {pages.map((page) => <Route key={page.path} path={page.path} element={page.element} />)}

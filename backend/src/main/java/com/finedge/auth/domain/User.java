@@ -41,7 +41,7 @@ public class User {
     @Column(nullable = false)
     private UserStatus status;
 
-    /** Changed only by the atomic queries in UserRepository. */
+    /** Counted by the atomic queries in UserRepository. */
     @Column(nullable = false)
     private int failedLoginAttempts;
 
@@ -100,6 +100,13 @@ public class User {
 
     public void confirmEmail(Instant now) {
         this.emailConfirmedAt = now;
+    }
+
+    /** Also ends a lock after wrong passwords. Load the user with findForUpdate first. */
+    public void changePassword(String newPasswordHash) {
+        this.passwordHash = newPasswordHash;
+        this.failedLoginAttempts = 0;
+        this.lockedUntil = null;
     }
 
     public void changeStatus(UserStatus newStatus) {

@@ -89,6 +89,10 @@ finedge:
     resend-after: 1m
     max-per-day: 3               # per customer, so that nobody can flood a stranger's inbox
     max-per-day-for-all: 100     # Gmail allows about 500 mails a day in total
+  password-reset:
+    website-url: ${WEBSITE_URL:http://localhost:5173}   # the link in the mail starts with this
+    valid-for: 30m
+    max-per-hour: 3              # per user. More requests are ignored without saying so
   bootstrap-admin:
     email: ${BOOTSTRAP_ADMIN_EMAIL:}
     password: ${BOOTSTRAP_ADMIN_PASSWORD:}
