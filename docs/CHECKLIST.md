@@ -65,7 +65,7 @@
 - [x] Continuous delivery: tested images published to GitHub's registry after every merge ([lesson](CD-LESSON.md))
 - [x] SonarQube: scan of the whole repository with test coverage, 6 of 29 findings repaired ([lesson](SONARQUBE-LESSON.md)). SonarQube Cloud starts once the `SONAR_TOKEN` secret exists
 - [x] Helm chart for Kubernetes, run on Kind: crash, update, rollback and reinstall tested ([lesson](KUBERNETES-LESSON.md))
-- [x] AWS design, prices and steps ([lesson](AWS-LESSON.md)). Nothing created. Commands tried against an imitation of AWS only
+- [x] AWS design, prices and steps ([lesson](AWS-LESSON.md)). Nothing created. Fitted to the Sydney free-plan account. Commands tried against an imitation of AWS only
 - [x] Mails after a login and when money moves, through Kafka, only to addresses that the customer confirmed with a code ([lesson](EMAIL-LESSON.md))
 - [x] Mails to the bank's own inbox: suspicious transfer, new KYC documents, staff login
 - [x] Demo: confirming a dummy address with a code on the screen, without real mails to it
