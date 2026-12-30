@@ -28,6 +28,7 @@ Start here instead of reading the whole project. Paths are under `backend/src/ma
 | Tables | `backend/src/main/resources/db/migration/`, V1 to V19 |
 | Permissions and roles | Migration V1, later ones in V5, V6, V12, V14 and V15 |
 | Test helpers | `AbstractIT` (login, staff, KYC, `eventually`), `BankingIT` (`holder("100.00")` is a verified customer with money, `transfer` types the one-time code by itself), `FakeRazorpay`, `FakeLlm` |
+| Unit tests with Mockito, no Docker needed | `MoneyMovementServiceTest`, `LoanServiceTest`, `CustomerServiceTest`, `AnswerWriterTest`; explained in `docs/MOCKITO-LESSON.md` |
 
 ## The website
 
