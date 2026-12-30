@@ -7,7 +7,8 @@ A portfolio **simulation** of a digital bank. It never touches real money or rea
 **Status: Days 1 to 4 of 5 are done.** Login, roles, KYC review, accounts, transfers, the double-entry ledger, loans, fraud alerts, Kafka notifications and the Redis cache work, and each has its pages. An AI assistant in a chat window answers questions about the bank's rules, names its sources, and shows customers their own balance, latest transactions and next EMI. See the [checklist](docs/CHECKLIST.md).
 
 - [Code map: which class does what](docs/CODE-MAP.md)
-- [Architecture, versions, database, risks and AWS costs](docs/ARCHITECTURE.md)
+- [Architecture, versions, database and risks](docs/ARCHITECTURE.md)
+- [AWS design, prices and steps](docs/AWS-LESSON.md), a plan only
 - [Day 1 lesson and interview questions](docs/DAY-1-LESSON.md)
 - [Day 2 lesson and interview questions](docs/DAY-2-LESSON.md)
 - [Day 3 lesson and interview questions](docs/DAY-3-LESSON.md)
