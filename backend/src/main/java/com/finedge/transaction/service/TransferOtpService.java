@@ -1,7 +1,13 @@
 package com.finedge.transaction.service;
 
+import com.finedge.auth.api.UserEmails;
+import com.finedge.auth.api.UserEmails.Address;
 import com.finedge.common.audit.AuditService;
 import com.finedge.common.error.ApiException;
+import com.finedge.common.messaging.EventOutbox;
+import com.finedge.transaction.api.TransactionEvents;
+import com.finedge.transaction.api.TransactionEvents.TransferCodeRequested;
+import com.finedge.transaction.api.TransferCodes;
 import com.finedge.transaction.domain.TransferOtp;
 import com.finedge.transaction.domain.TransferOtpRepository;
 import com.finedge.transaction.service.LedgerService.Movement;
@@ -11,6 +17,8 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -19,23 +27,31 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * One-time codes for risky transfers. The sender's account must already be locked, so two parallel
- * guesses are counted one after the other.
+ * guesses are counted one after the other. The code goes by mail to a confirmed address. Other customers
+ * see it on the screen, which proves nothing and is only for the simulation.
  */
 @Service
-class TransferOtpService {
+class TransferOtpService implements TransferCodes {
 
     private final TransferOtpRepository otps;
     private final PasswordEncoder encoder;
     private final AuditService audit;
+    private final UserEmails emails;
+    private final EventOutbox outbox;
+    private final boolean mailEnabled;
     private final TransactionProperties.Otp rules;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
     TransferOtpService(TransferOtpRepository otps, PasswordEncoder encoder, AuditService audit,
+                       UserEmails emails, EventOutbox outbox, @Value("${finedge.mail.enabled}") boolean mailEnabled,
                        TransactionProperties properties, Clock clock) {
         this.otps = otps;
         this.encoder = encoder;
         this.audit = audit;
+        this.emails = emails;
+        this.outbox = outbox;
+        this.mailEnabled = mailEnabled;
         this.rules = properties.otp();
         this.clock = clock;
     }
@@ -63,16 +79,36 @@ class TransferOtpService {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "OTP_TOO_MANY",
                     "Too many codes were sent. Wait " + rules.maxCodesWindow().toMinutes() + " minutes and try again.");
         }
-        String code = "%06d".formatted(random.nextInt(1_000_000));
+        Optional<String> address = emails.addressOf(movement.userId()).filter(Address::confirmed).map(Address::email)
+                .filter(email -> mailEnabled);
+        String code = address.isPresent() ? null : newCode();
         TransferOtp otp = otps.save(new TransferOtp(movement.userId(), movement.idempotencyKey(),
-                movement.fromAccountId(), movement.toAccountId(), movement.amount(), encoder.encode(code), now,
-                now.plus(rules.validFor())));
+                movement.fromAccountId(), movement.toAccountId(), movement.amount(),
+                code == null ? null : encoder.encode(code), now, now.plus(rules.validFor())));
         audit.record(movement.userId(), "TRANSFER_OTP_SENT", "TRANSFER_OTP", otp.getId(), Map.of());
-        // A real bank would hand this text to an SMS service here and never put it in the answer.
+        if (address.isPresent()) {
+            outbox.add(TransactionEvents.TOPIC, movement.fromAccountId(), new TransferCodeRequested(movement.userId(),
+                    otp.getId(), movement.amount(), toAccountNumber));
+            return new SentCode(now.plus(rules.validFor()), null, address.get());
+        }
         String sms = code + " is your FinEdge code to send Rs " + movement.amount().toPlainString()
                 + " to account ending " + toAccountNumber.substring(toAccountNumber.length() - 4)
                 + ". Never share it with anyone.";
-        return new SentCode(now.plus(rules.validFor()), rules.showCode() ? sms : null);
+        return new SentCode(now.plus(rules.validFor()), rules.showCode() ? sms : null, null);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<String> newCode(UUID otpId) {
+        return otps.findById(otpId).filter(otp -> otp.isWaitingForItsMail(clock.instant())).map(otp -> {
+            String code = newCode();
+            otp.setCodeHash(encoder.encode(code));
+            return code;
+        });
+    }
+
+    private String newCode() {
+        return "%06d".formatted(random.nextInt(1_000_000));
     }
 
     /** noRollbackFor: the failed attempt and its audit record must be saved although we throw. */

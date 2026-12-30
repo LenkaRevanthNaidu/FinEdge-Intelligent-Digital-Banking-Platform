@@ -34,7 +34,7 @@ public class TransferOtp {
     @Column(nullable = false, updatable = false)
     private BigDecimal amount;
 
-    @Column(nullable = false, updatable = false)
+    /** Empty while the code waits for its mail. */
     private String codeHash;
 
     @Column(nullable = false)
@@ -64,7 +64,15 @@ public class TransferOtp {
     }
 
     public boolean isUsable(Instant now, int maxAttempts) {
-        return usedAt == null && failedAttempts < maxAttempts && now.isBefore(expiresAt);
+        return codeHash != null && usedAt == null && failedAttempts < maxAttempts && now.isBefore(expiresAt);
+    }
+
+    public boolean isWaitingForItsMail(Instant now) {
+        return codeHash == null && now.isBefore(expiresAt);
+    }
+
+    public void setCodeHash(String newCodeHash) {
+        this.codeHash = newCodeHash;
     }
 
     public boolean isFor(UUID from, UUID to, BigDecimal transferAmount) {

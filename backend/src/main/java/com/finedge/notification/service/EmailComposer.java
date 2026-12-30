@@ -1,13 +1,20 @@
 package com.finedge.notification.service;
 
 import com.finedge.auth.api.AuthEvents.CustomerLoggedIn;
+import com.finedge.auth.api.AuthEvents.EmailConfirmationRequested;
+import com.finedge.auth.api.AuthEvents.PasswordChanged;
+import com.finedge.auth.api.AuthEvents.PasswordResetRequested;
+import com.finedge.auth.api.EmailCodes;
+import com.finedge.auth.api.PasswordResetLinks;
 import com.finedge.common.messaging.EventEnvelope;
 import com.finedge.common.messaging.EventReader;
 import com.finedge.transaction.api.TransactionEvents.DepositCompleted;
 import com.finedge.transaction.api.TransactionEvents.InterestPaid;
 import com.finedge.transaction.api.TransactionEvents.TopUpCompleted;
+import com.finedge.transaction.api.TransactionEvents.TransferCodeRequested;
 import com.finedge.transaction.api.TransactionEvents.TransferCompleted;
 import com.finedge.transaction.api.TransactionEvents.TransferReversed;
+import com.finedge.transaction.api.TransferCodes;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -20,7 +27,10 @@ import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-/** Decides which mails an event causes and what they say. It sends nothing. */
+/**
+ * Decides which mails an event causes and what they say. It sends nothing. A code is never in the subject,
+ * because a locked phone may show that to everybody.
+ */
 @Component
 class EmailComposer {
 
@@ -28,17 +38,66 @@ class EmailComposer {
     private static final String QUESTIONS = "If you do not expect this, contact the bank.";
 
     private final EventReader reader;
+    private final EmailCodes emailCodes;
+    private final PasswordResetLinks resetLinks;
+    private final TransferCodes transferCodes;
     private final DateTimeFormatter time;
 
-    EmailComposer(EventReader reader, @Value("${finedge.transactions.bank-zone}") ZoneId bankZone) {
+    EmailComposer(EventReader reader, EmailCodes emailCodes, PasswordResetLinks resetLinks,
+                  TransferCodes transferCodes, @Value("${finedge.transactions.bank-zone}") ZoneId bankZone) {
         this.reader = reader;
+        this.emailCodes = emailCodes;
+        this.resetLinks = resetLinks;
+        this.transferCodes = transferCodes;
         this.time = DateTimeFormatter.ofPattern("d MMM yyyy, h:mm a z", Locale.ENGLISH).withZone(bankZone);
     }
 
     /** Empty for events that cause no mail. */
-    List<EmailMessage> compose(EventEnvelope event) {
+    List<EmailDraft> compose(EventEnvelope event) {
+        return switch (event.type()) {
+            case "EmailConfirmationRequested" -> List.of(confirmation(reader.data(event, EmailConfirmationRequested.class)));
+            case "PasswordResetRequested" -> List.of(passwordReset(reader.data(event, PasswordResetRequested.class)));
+            case "TransferCodeRequested" -> List.of(transferCode(reader.data(event, TransferCodeRequested.class)));
+            default -> messages(event).stream().map(EmailDraft::of).toList();
+        };
+    }
+
+    /** The only mail that goes to an address that is not confirmed yet. */
+    private EmailDraft confirmation(EmailConfirmationRequested request) {
+        return new EmailDraft("confirmation", request.userId(), false,
+                () -> emailCodes.newCode(request.confirmationId()).map(code -> new EmailMessage("confirmation", request.userId(),
+                        "Confirm your email for FinEdge",
+                        "Type this code on your FinEdge profile page. After that you get mails about logins and money.",
+                        Map.of("Your code", code),
+                        "Never share the code. If you did not register at FinEdge, ignore this mail.")));
+    }
+
+    private EmailDraft passwordReset(PasswordResetRequested request) {
+        return new EmailDraft("reset", request.userId(), true,
+                () -> resetLinks.newLink(request.resetId()).map(link -> new EmailMessage("reset", request.userId(),
+                        "Choose a new FinEdge password", "You asked for a new password. Open this page to choose it.",
+                        Map.of("The link works", "once, for a short time"),
+                        "If you did not ask for this, do nothing. Your password stays the same.", link)));
+    }
+
+    /** Names the amount and the receiver, so the customer notices when somebody has changed the transfer. */
+    private EmailDraft transferCode(TransferCodeRequested request) {
+        return new EmailDraft("transfer-code", request.userId(), true,
+                () -> transferCodes.newCode(request.otpId()).map(code -> {
+                    Map<String, String> details = new LinkedHashMap<>();
+                    details.put("Your code", code);
+                    details.put("Amount", money(request.amount()));
+                    details.put("To account", masked(request.toAccountNumber()));
+                    return new EmailMessage("transfer-code", request.userId(), "Your code for a FinEdge transfer",
+                            "Type this code to send the money. It works for a few minutes and for this transfer only.",
+                            details, "Never share the code. " + NOT_YOU);
+                }));
+    }
+
+    private List<EmailMessage> messages(EventEnvelope event) {
         Instant at = event.occurredAt();
         return switch (event.type()) {
+            case "PasswordChanged" -> List.of(passwordChanged(at, reader.data(event, PasswordChanged.class)));
             case "CustomerLoggedIn" -> List.of(login(at, reader.data(event, CustomerLoggedIn.class)));
             case "TransferCompleted" -> transfer(at, reader.data(event, TransferCompleted.class));
             case "TransferReversed" -> reversal(at, reader.data(event, TransferReversed.class));
@@ -64,6 +123,11 @@ class EmailComposer {
     private EmailMessage login(Instant at, CustomerLoggedIn login) {
         return new EmailMessage("login", login.userId(), "New login to your FinEdge account",
                 "Someone logged in to your account with your password.", Map.of("Time", time.format(at)), NOT_YOU);
+    }
+
+    private EmailMessage passwordChanged(Instant at, PasswordChanged change) {
+        return new EmailMessage("password", change.userId(), "Your FinEdge password was changed",
+                "You are logged out everywhere. Log in with the new password.", Map.of("Time", time.format(at)), NOT_YOU);
     }
 
     private List<EmailMessage> transfer(Instant at, TransferCompleted transfer) {

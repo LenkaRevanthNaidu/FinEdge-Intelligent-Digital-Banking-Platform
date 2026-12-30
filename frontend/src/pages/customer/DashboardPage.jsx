@@ -5,6 +5,7 @@ import { TransactionTable } from '../../components/TransactionTable.jsx'
 import { Badge, Card, Empty, Loaded, PageHeader } from '../../components/ui.jsx'
 import { bankDay, label, money } from '../../lib/format.js'
 import { useApi } from '../../lib/useApi.js'
+import { EmailPrompt } from './EmailConfirmation.jsx'
 import { KycPrompt } from './KycPrompt.jsx'
 
 export function DashboardPage() {
@@ -15,6 +16,7 @@ export function DashboardPage() {
   return (
     <>
       <PageHeader title={profile.data ? `Hello, ${profile.data.firstName}` : 'Dashboard'} />
+      <EmailPrompt />
       {profile.data && <KycPrompt status={profile.data.kycStatus} />}
       <Loaded from={summary}>
         {({ accounts, totalBalance }) => {

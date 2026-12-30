@@ -5,6 +5,7 @@ import com.finedge.auth.service.AuthService;
 import com.finedge.auth.service.AuthService.RegisterCommand;
 import com.finedge.auth.service.AuthService.Session;
 import com.finedge.auth.service.InvalidRefreshTokenException;
+import com.finedge.auth.service.PasswordResetService;
 import com.finedge.auth.service.UserView;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
@@ -46,15 +47,25 @@ class AuthController {
     record LoginRequest(@NotBlank @Size(max = 254) String email, @NotBlank @Size(max = 200) String password) {
     }
 
+    record PasswordResetRequest(@NotBlank @Size(max = 254) String email) {
+    }
+
+    record NewPasswordRequest(@NotBlank @Size(max = 100) String token,
+                              @NotBlank @Size(min = 12, max = 72) String password) {
+    }
+
     record TokenResponse(String accessToken, String tokenType, long expiresInSeconds, UserView user) {
     }
 
     private final AuthService authService;
+    private final PasswordResetService passwordResets;
     private final SecurityProperties properties;
     private final Clock clock;
 
-    AuthController(AuthService authService, SecurityProperties properties, Clock clock) {
+    AuthController(AuthService authService, PasswordResetService passwordResets, SecurityProperties properties,
+                   Clock clock) {
         this.authService = authService;
+        this.passwordResets = passwordResets;
         this.properties = properties;
         this.clock = clock;
     }
@@ -87,6 +98,19 @@ class AuthController {
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO))
                 .build();
+    }
+
+    /** Always 202 with no text, whether or not somebody has an account with this address. */
+    @PostMapping("/password-reset")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    void requestPasswordReset(@Valid @RequestBody PasswordResetRequest request) {
+        passwordResets.request(request.email());
+    }
+
+    @PostMapping("/password-reset/confirm")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void resetPassword(@Valid @RequestBody NewPasswordRequest request) {
+        passwordResets.reset(request.token(), request.password());
     }
 
     private ResponseEntity<TokenResponse> respond(Session session) {

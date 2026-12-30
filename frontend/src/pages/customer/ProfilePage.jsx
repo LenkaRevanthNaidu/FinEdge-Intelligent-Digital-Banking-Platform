@@ -8,11 +8,13 @@ import { calendarDate, dateTime, label } from '../../lib/format.js'
 import { useAction } from '../../lib/useAction.js'
 import { useApi } from '../../lib/useApi.js'
 import { useForm } from '../../lib/useForm.js'
+import { EmailConfirmation } from './EmailConfirmation.jsx'
 
 export function ProfilePage() {
   const user = useUser()
   const profile = useApi('/customers/me')
   const submissions = useApi('/kyc/submissions/me')
+  const email = useApi('/email-confirmation')
   const toast = useToast()
 
   return (
@@ -24,12 +26,13 @@ export function ProfilePage() {
             <Card title="Your details">
               <Details items={[
                 ['Name', `${data.firstName} ${data.lastName}`],
-                ['Email', user.email],
+                ['Email', email.data?.confirmed ? `${user.email} (confirmed)` : user.email],
                 ['Phone', data.phone],
                 ['Date of birth', calendarDate(data.dateOfBirth)],
                 ['Identity check', <Badge key="kyc" code={data.kycStatus} />],
               ]} />
             </Card>
+            <EmailConfirmation status={email} />
             {(data.kycStatus === 'NOT_SUBMITTED' || data.kycStatus === 'REJECTED') && (
               <KycForm onSent={() => {
                 toast('Your documents were sent.')

@@ -12,6 +12,9 @@ export function OtpStep({ sent, sending, resending, onConfirm, onResend, onBack 
       onConfirm(code)
     }}>
       <p>{sent.reason} No money has moved yet.</p>
+      {sent.emailedTo && (
+        <p>We sent the code to <strong>{sent.emailedTo}</strong>. It can take a minute. Look in the spam folder too.</p>
+      )}
       {sent.simulatedSms && (
         <div className="sms" role="status">
           <span className="muted">Simulated SMS, in place of your phone</span>
