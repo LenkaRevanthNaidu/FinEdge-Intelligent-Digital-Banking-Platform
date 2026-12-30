@@ -40,13 +40,15 @@ public class AuthService {
     private final TokenService tokenService;
     private final AuditService audit;
     private final EventOutbox outbox;
+    private final EmailConfirmationService emailConfirmations;
     private final SecurityProperties properties;
     private final Clock clock;
     private final String dummyHash;
 
     AuthService(UserAccounts userAccounts, UserRepository users, RefreshTokenRepository refreshTokens,
                 CustomerOnboarding customerOnboarding, PasswordEncoder passwordEncoder, TokenService tokenService,
-                AuditService audit, EventOutbox outbox, SecurityProperties properties, Clock clock) {
+                AuditService audit, EventOutbox outbox, EmailConfirmationService emailConfirmations,
+                SecurityProperties properties, Clock clock) {
         this.userAccounts = userAccounts;
         this.users = users;
         this.refreshTokens = refreshTokens;
@@ -55,6 +57,7 @@ public class AuthService {
         this.tokenService = tokenService;
         this.audit = audit;
         this.outbox = outbox;
+        this.emailConfirmations = emailConfirmations;
         this.properties = properties;
         this.clock = clock;
         this.dummyHash = passwordEncoder.encode(UUID.randomUUID().toString());
@@ -70,6 +73,7 @@ public class AuthService {
         customerOnboarding.openProfile(new NewCustomer(user.getId(), command.firstName(), command.lastName(),
                 command.phone(), command.dateOfBirth()));
         audit.record(user.getId(), "USER_REGISTERED", "USER", user.getId(), Map.of());
+        emailConfirmations.sendFirstCode(user.getId());
         return UserView.from(user);
     }
 

@@ -35,6 +35,14 @@ class EmailComposer {
         this.time = DateTimeFormatter.ofPattern("d MMM yyyy, h:mm a z", Locale.ENGLISH).withZone(bankZone);
     }
 
+    /** The code goes into the text and not into the subject, which a locked phone may show to everybody. */
+    EmailMessage confirmation(UUID userId, String code) {
+        return new EmailMessage("confirmation", userId, "Confirm your email for FinEdge",
+                "Type this code on your FinEdge profile page. After that you get mails about logins and money.",
+                Map.of("Your code", code),
+                "Never share the code. If you did not register at FinEdge, ignore this mail.");
+    }
+
     /** Empty for events that cause no mail. */
     List<EmailMessage> compose(EventEnvelope event) {
         Instant at = event.occurredAt();

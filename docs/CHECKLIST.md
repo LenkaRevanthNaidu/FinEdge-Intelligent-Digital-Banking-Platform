@@ -63,7 +63,7 @@
 - [x] SonarQube: scan of the whole repository with test coverage, 6 of 29 findings repaired ([lesson](SONARQUBE-LESSON.md)). SonarQube Cloud starts once the `SONAR_TOKEN` secret exists
 - [x] Helm chart for Kubernetes, run on Kind: crash, update, rollback and reinstall tested ([lesson](KUBERNETES-LESSON.md))
 - [x] AWS design, prices and steps ([lesson](AWS-LESSON.md)). Nothing created. Commands tried against an imitation of AWS only
-- [x] Mails after a login and when money moves, through Kafka, only to allowed addresses ([lesson](EMAIL-LESSON.md))
+- [x] Mails after a login and when money moves, through Kafka, only to addresses that the customer confirmed with a code ([lesson](EMAIL-LESSON.md))
 - [ ] Final docs, interview notes
 
 ## Cut first if time runs out
@@ -79,7 +79,7 @@ Charts, role-editing screens, SNS/SQS code. **Never cut:** ledger correctness, p
 - Reading the audit records is not recorded itself.
 - An access token keeps working for up to 10 minutes after logout or after an account is disabled.
 - Registration says when an email is taken. A production bank would confirm by email instead.
-- There is no per-IP rate limit, password reset or email verification.
+- There is no per-IP rate limit, password reset.
 - A refund made in Razorpay's dashboard does not take the money back out of the FinEdge account.
 - An order that was never paid stays pending in the customer's list.
 - An unfinished instalment order is tied to the Razorpay account that created it. After changing to keys of another Razorpay account, pay that instalment from a FinEdge account.

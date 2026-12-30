@@ -33,26 +33,33 @@ Google does not accept your normal password from a program. You make an **app pa
 
 1. Turn on 2-Step Verification in your Google account. App passwords do not exist without it.
 2. Open <https://myaccount.google.com/apppasswords>, type the name `FinEdge` and copy the password.
-3. Put these four lines in `.env`, without quotes. Never put the password in a chat or in Git.
+3. Put these three lines in `.env`, without quotes. Never put the password in a chat or in Git.
 
 ```
 MAIL_HOST=smtp.gmail.com
 MAIL_USERNAME=your.address@gmail.com
 MAIL_PASSWORD=the app password
-MAIL_ALLOWED_RECIPIENTS=your.address@gmail.com,your.address+ravi@gmail.com
 ```
 
-4. Restart the backend. The log says `Real mails go through smtp.gmail.com to 2 allowed address(es) only`.
+4. Restart the backend. The log says `Real mails go through smtp.gmail.com to customers who confirmed their address`.
+5. Log in as a customer with an address that you own, open **Profile and KYC**, and type the code from the mail.
 
-**Both sides in one inbox:** Gmail delivers `your.address+ravi@gmail.com` to `your.address@gmail.com`. Register one FinEdge customer with each address, and you get the debit and the credit mail.
+**Both sides in one inbox:** Gmail delivers `your.address+ravi@gmail.com` to `your.address@gmail.com`. Register one FinEdge customer with each address, confirm both, and you get the debit and the credit mail.
 
 With only the name and password, and no `MAIL_HOST`, mails still go to Mailpit and the password is not used.
 
-## 4. The allow list, the most important rule
+## 4. Confirm the address first, the most important rule
 
-Our test customers have invented addresses such as `customer@gmail.com`. **Somebody real may own them.** So with a real mail server, only the addresses in `MAIL_ALLOWED_RECIPIENTS` get mail. An empty list means nobody. The whole address must match, and there is no wildcard, because `*@gmail.com` would allow every stranger again.
+Anybody can type any address at registration. Our test customers have invented ones such as `customer@gmail.com`, and **somebody real may own them.** So a new customer first gets one mail with a 6-digit code. Only after typing it on the profile page do they get the other mails. Banking works without it.
 
-This check is in `MailProperties.mayReceive`, and `EmailNotifier` asks it before every mail.
+| Danger | What stops it |
+|---|---|
+| Mails about money reach a stranger | With a real mail server, `EmailNotifier` skips every address that is not confirmed |
+| Somebody uses FinEdge to flood a stranger's inbox | One code a minute, 3 a day per customer, 100 a day for all together |
+| Guessing the code | 5 tries per code, counted under a lock on the user's row |
+| The code is read in Kafka or the database | The event holds only an id. The code is made when the mail is sent, and only its BCrypt hash is stored |
+
+The test inbox shows all mails, also those to unconfirmed addresses. Follow it in `EmailConfirmationService`. Laravel has the same idea: `MustVerifyEmail`.
 
 ## 5. Follow one transfer
 
@@ -60,7 +67,7 @@ This check is in `MailProperties.mayReceive`, and `EmailNotifier` asks it before
 MoneyMovementService        money moves, TransferCompleted goes into the outbox: one transaction
 OutboxRelay                 sends the event to Kafka
 EmailListener               its own consumer group, finedge-emails
-  → EmailNotifier           too old? allowed? already sent?
+  → EmailNotifier           too old? confirmed? already sent?
       → EmailComposer       one event becomes two mails
       → UserEmails          asks the auth module for the address
       → EmailSender         SMTP to Mailpit or Gmail
@@ -88,7 +95,8 @@ One gap remains: if the server stops after Gmail took the mail and before the ma
 | `$tries`, `$backoff`, `failed_jobs` | `@RetryableTopic(attempts, backoff)`, the dead-letter topic |
 | Mailable and Blade view | `EmailComposer` and `EmailMessage` |
 | `MAIL_HOST`, `MAIL_USERNAME` in `.env` | The same names, read by `MailProperties` |
-| `Mail::alwaysTo()` for test systems | The allow list. It blocks instead of redirecting |
+| `Mail::alwaysTo()` for test systems | Mailpit, and no mail to unconfirmed addresses |
+| `MustVerifyEmail`, the `verified` middleware | `EmailConfirmationService` |
 | `Mail::fake()` | Mockito in `EmailNotifierTest`, a real Mailpit in `EmailIT` |
 
 ## 8. Interview questions
@@ -117,6 +125,6 @@ One gap remains: if the server stops after Gmail took the mail and before the ma
 | What you see | What to do |
 |---|---|
 | Nothing in Mailpit, and Kafka is off | `docker compose up -d --wait kafka mailpit`. Waiting events younger than 24 hours are then sent |
-| Log: `the address is not in MAIL_ALLOWED_RECIPIENTS` | Add the address to `.env` and restart the backend |
+| Log: `the email address is not confirmed` | Confirm it on the profile page |
 | Log: `A mail could not be sent` | Is Mailpit running? With Gmail, the app password may be wrong or deleted |
 | Gmail says it was sent | Look in the spam folder |

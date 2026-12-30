@@ -8,7 +8,7 @@ import org.springframework.web.util.HtmlUtils;
 
 /**
  * One mail. The part tells apart two mails of one event, such as the debit and the credit of a transfer.
- * Never put a password, a one-time code or a whole account number in here.
+ * Never put a password, the code of a transfer or a whole account number in here.
  */
 record EmailMessage(String part, UUID userId, String subject, String intro, Map<String, String> details,
                     String advice) {

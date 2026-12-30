@@ -10,4 +10,7 @@ public interface AuthEvents {
     /** Only after a login with the password, not each time an access token is renewed. */
     record CustomerLoggedIn(UUID userId) {
     }
+
+    record EmailConfirmationRequested(UUID userId, UUID confirmationId) {
+    }
 }

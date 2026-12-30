@@ -1,6 +1,7 @@
 package com.finedge.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.finedge.BankingIT;
@@ -11,11 +12,16 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.web.servlet.ResultActions;
 
 /** From the request through the outbox, Kafka and SMTP into a real Mailpit inbox. */
 class EmailIT extends BankingIT {
+
+    private static final String CONFIRMATION = "/api/v1/email-confirmation";
 
     private final HttpClient http = HttpClient.newHttpClient();
 
@@ -25,9 +31,10 @@ class EmailIT extends BankingIT {
         register(email).andExpect(status().isCreated());
         login(email, "wrong-password-here").andExpect(status().isUnauthorized());
         login(email, PASSWORD).andExpect(status().isOk());
-        eventually(() -> assertThat(subjects(email)).containsExactly("New login to your FinEdge account"));
+        eventually(() -> assertThat(subjects(email)).containsExactlyInAnyOrder("Confirm your email for FinEdge",
+                "New login to your FinEdge account"));
         login(email, PASSWORD).andExpect(status().isOk());
-        eventually(() -> assertThat(subjects(email)).hasSize(2));
+        eventually(() -> assertThat(subjects(email)).hasSize(3));
         assertThat(newestText(email)).contains("IST").doesNotContain(PASSWORD);
     }
 
@@ -66,8 +73,8 @@ class EmailIT extends BankingIT {
         Holder ravi = holder("0.00");
         addBeneficiary(asha, ravi.accountNumber()).andExpect(status().isCreated());
         eventually(() -> {
-            assertThat(subjects(emailOf(asha))).hasSize(2);   // login and cash deposit
-            assertThat(subjects(emailOf(ravi))).hasSize(1);
+            assertThat(subjects(emailOf(asha))).hasSize(3);   // confirmation, login and cash deposit
+            assertThat(subjects(emailOf(ravi))).hasSize(2);
         });
         chaos("{\"Recipient\":{\"ErrorCode\":451,\"Probability\":100}}");
         try {
@@ -75,14 +82,71 @@ class EmailIT extends BankingIT {
             transfer(asha, ravi.accountNumber(), newKey(), "50.00").andExpect(status().isCreated());
             assertThat(balance(ravi)).isEqualByComparingTo("50.00");
             Thread.sleep(700);
-            assertThat(subjects(emailOf(asha))).hasSize(2);
+            assertThat(subjects(emailOf(asha))).hasSize(3);
         } finally {
             chaos("{}");
         }
         eventually(() -> {
-            assertThat(subjects(emailOf(asha))).hasSize(3);
-            assertThat(subjects(emailOf(ravi))).hasSize(2);
+            assertThat(subjects(emailOf(asha))).hasSize(4);
+            assertThat(subjects(emailOf(ravi))).hasSize(3);
         });
+    }
+
+    @Test
+    void aCustomerConfirmsTheAddressWithTheCodeFromTheMail() throws Exception {
+        String email = newEmail();
+        register(email).andExpect(status().isCreated());
+        String customer = bearer(accessToken(email));
+        eventually(() -> assertThat(codes(email)).hasSize(1));
+        String first = codes(email).getFirst();
+        confirm(customer, first.equals("000000") ? "000001" : "000000").andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value("Wrong code. Attempts left: 4."));
+        confirm(newCustomer(), first).andExpect(status().isUnprocessableEntity());
+
+        // A second code replaces the first one, and there is no fourth one on the same day.
+        postJson(CONFIRMATION, customer, "").andExpect(status().isAccepted());
+        eventually(() -> assertThat(codes(email)).hasSize(2));
+        String second = codes(email).getFirst();
+        if (!second.equals(first)) {
+            confirm(customer, first).andExpect(status().isUnprocessableEntity());
+        }
+        postJson(CONFIRMATION, customer, "").andExpect(status().isAccepted());
+        postJson(CONFIRMATION, customer, "").andExpect(status().isTooManyRequests());
+        eventually(() -> assertThat(codes(email)).hasSize(3));
+
+        confirm(customer, codes(email).getFirst()).andExpect(status().isOk());
+        getJson(CONFIRMATION, customer).andExpect(jsonPath("$.confirmed").value(true));
+        postJson(CONFIRMATION, customer, "").andExpect(status().isConflict());
+        assertThat(jdbc.sql("select count(*) from outbox_events where payload like '%' || ? || '%'").param(email)
+                .query(Long.class).single()).isZero();
+    }
+
+    @Test
+    void fiveWrongGuessesEndACode() throws Exception {
+        String email = newEmail();
+        register(email).andExpect(status().isCreated());
+        String customer = bearer(accessToken(email));
+        eventually(() -> assertThat(codes(email)).hasSize(1));
+        String code = codes(email).getFirst();
+        String wrong = code.equals("000000") ? "000001" : "000000";
+        inParallel(Collections.nCopies(8, () -> confirm(customer, wrong).andReturn().getResponse().getStatus()));
+        confirm(customer, code).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("EMAIL_CODE_EXPIRED"));
+    }
+
+    private ResultActions confirm(String customer, String code) throws Exception {
+        return postJson(CONFIRMATION + "/confirm", customer, "{\"code\":\"" + code + "\"}");
+    }
+
+    /** Newest first. */
+    private List<String> codes(String email) throws Exception {
+        List<String> ids = JsonPath.read(search(email),
+                "$.messages[?(@.Subject == 'Confirm your email for FinEdge')].ID");
+        List<String> codes = new ArrayList<>();
+        for (String id : ids) {
+            codes.add(text(id).split("Your code: ")[1].substring(0, 6));
+        }
+        return codes;
     }
 
     private long events() {

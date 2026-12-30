@@ -47,6 +47,8 @@ public class User {
 
     private Instant lockedUntil;
 
+    private Instant emailConfirmedAt;
+
     @ManyToMany
     @JoinTable(name = "user_roles",
             joinColumns = @JoinColumn(name = "user_id"),
@@ -90,6 +92,14 @@ public class User {
 
     public boolean hasFailedLogins() {
         return failedLoginAttempts > 0 || lockedUntil != null;
+    }
+
+    public boolean isEmailConfirmed() {
+        return emailConfirmedAt != null;
+    }
+
+    public void confirmEmail(Instant now) {
+        this.emailConfirmedAt = now;
     }
 
     public void changeStatus(UserStatus newStatus) {

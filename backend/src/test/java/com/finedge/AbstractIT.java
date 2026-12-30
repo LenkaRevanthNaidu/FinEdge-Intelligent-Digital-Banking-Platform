@@ -87,6 +87,8 @@ public abstract class AbstractIT {
         registry.add("finedge.mail.host", MAILPIT::getHost);
         registry.add("finedge.mail.port", () -> MAILPIT.getMappedPort(1025));
         registry.add("finedge.mail.retry-delay-ms", () -> "500");
+        registry.add("finedge.email-confirmation.resend-after", () -> "0s");
+        registry.add("finedge.email-confirmation.max-per-day-for-all", () -> "100000");
         registry.add("finedge.razorpay.base-url", RAZORPAY::url);
         registry.add("finedge.razorpay.key-id", () -> FakeRazorpay.KEY_ID);
         registry.add("finedge.razorpay.key-secret", () -> FakeRazorpay.KEY_SECRET);
