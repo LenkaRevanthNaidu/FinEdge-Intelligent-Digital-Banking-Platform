@@ -11,6 +11,8 @@ RUN npm run build
 # Stage 2: a small web server with only those files. Node.js is not needed any more.
 # "unprivileged" means it runs as a normal user, so it listens on 8080 instead of 80.
 FROM nginxinc/nginx-unprivileged:1.30-alpine
+# Tells the image registry which repository this image belongs to.
+LABEL org.opencontainers.image.source="https://github.com/LenkaRevanthNaidu/FinEdge-Intelligent-Digital-Banking-Platform."
 ENV BACKEND_ADDRESS=backend:8080
 # Lets the start script find Docker's own name server and put it in the template below.
 ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1

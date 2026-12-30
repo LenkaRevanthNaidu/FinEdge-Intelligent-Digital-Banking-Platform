@@ -72,8 +72,11 @@ class RbacIT extends AbstractIT {
 
     @Test
     void adminListsUsersButCannotCreateACustomer() throws Exception {
+        // All test classes share one database and the newest users come first, so look for a new one.
+        String newest = newEmail();
+        createStaff(admin(), newest, "LOAN_OFFICER").andExpect(status().isCreated());
         mvc.perform(get(USERS).param("size", "100").header("Authorization", admin())).andExpect(status().isOk())
-                .andExpect(jsonPath("$.items[*].email", hasItem(ADMIN_EMAIL)));
+                .andExpect(jsonPath("$.items[*].email", hasItem(newest)));
         mvc.perform(get(USERS).param("size", "101").header("Authorization", admin()))
                 .andExpect(status().isBadRequest());
         createStaff(admin(), newEmail(), "CUSTOMER").andExpect(status().isBadRequest());

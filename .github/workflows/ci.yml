@@ -1,4 +1,5 @@
-# Runs on GitHub's computers, free for a public repository. Nothing is deployed and no secrets are needed.
+# Runs on GitHub's computers, free for a public repository. No secrets of our own are needed.
+# Pull request: test everything. main: test everything, then publish the two images. No server is touched.
 name: CI
 on:
   pull_request:                  # every push to a branch with an open pull request
@@ -13,7 +14,7 @@ concurrency:                     # a newer push to a pull request stops the olde
   group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
-# The three jobs run at the same time, each on its own new computer.
+# The first three jobs run at the same time, each on its own new computer. Publish waits for all of them.
 jobs:
   backend:
     name: Backend tests
@@ -78,3 +79,54 @@ jobs:
       - name: Show the logs
         if: failure()
         run: docker compose --profile app ps -a; docker compose --profile app logs --tail 200
+      # The next job gets a new, empty computer. Hand over these exact images instead of building again,
+      # so what we publish is what we tested.
+      - name: Pack the tested images
+        if: github.ref == 'refs/heads/main'
+        run: docker save finedge-backend finedge-frontend | gzip > images.tar.gz
+      - uses: actions/upload-artifact@v7
+        if: github.ref == 'refs/heads/main'
+        with:
+          name: images
+          path: images.tar.gz
+          compression-level: 0   # it is compressed already
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    name: Publish images
+    needs: [backend, frontend, docker]     # one red job and nothing is published
+    if: github.ref == 'refs/heads/main'    # never for a pull request
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:                 # only this job may write, and only packages
+      contents: read
+      packages: write
+    env:
+      GH_TOKEN: ${{ github.token }}        # made by GitHub for this run, useless afterwards
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: images
+      - run: docker load -i images.tar.gz
+      - name: Log in to GitHub's image registry
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Push the images
+        run: |
+          registry="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"   # ,, means lower case, image names need it
+          version="sha-${GITHUB_SHA::7}"
+          publish() {
+            for app in finedge-backend finedge-frontend; do
+              docker tag "$app" "$registry/$app:$1"
+              docker push "$registry/$app:$1"
+              echo "- \`$registry/$app:$1\`" >> "$GITHUB_STEP_SUMMARY"
+            done
+          }
+          publish "$version"
+          # After two quick merges the older run can finish last. It must not take "latest" back.
+          newest=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$newest" = "$GITHUB_SHA" ]; then
+            publish latest
+          else
+            echo "main has moved on, so \"latest\" stays as it is." >> "$GITHUB_STEP_SUMMARY"
+          fi

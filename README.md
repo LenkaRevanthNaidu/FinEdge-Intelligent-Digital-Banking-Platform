@@ -17,6 +17,7 @@ A portfolio **simulation** of a digital bank. It never touches real money or rea
 - [One-time code lesson: a check before risky transfers](docs/OTP-LESSON.md)
 - [Docker lesson: the whole bank with one command](docs/DOCKER-LESSON.md)
 - [CI lesson: GitHub runs the tests for you](docs/CI-LESSON.md)
+- [CD lesson: every merge publishes tested images](docs/CD-LESSON.md)
 - [AI assistant lesson: RAG, tool calling and Spring AI](docs/ASSISTANT-LESSON.md)
 
 ## What you need
@@ -40,6 +41,12 @@ docker compose --profile app up -d --build --wait    # the first time takes seve
 ```
 
 Open <http://localhost:5173>. Swagger is at <http://localhost:8080/swagger-ui.html>. `docker compose --profile app down` stops it and keeps the data. Short of memory? `docker compose up -d --build --wait backend frontend` leaves out Kafka and Redis. The [Docker lesson](docs/DOCKER-LESSON.md) explains every part.
+
+**Without building.** Every merge into `main` publishes both images on GitHub. This downloads the newest ones instead of building them (`.env` is still needed). The [CD lesson](docs/CD-LESSON.md) explains it:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.published.yml --profile app up -d --wait
+```
 
 ## Run it for development
 

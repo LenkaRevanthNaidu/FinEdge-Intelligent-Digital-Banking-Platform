@@ -14,6 +14,8 @@ RUN java -Djarmode=tools -jar target/*.jar extract --layers --launcher --destina
 # Stage 2: the image that runs. Only Java, the libraries and our classes.
 # Not Alpine: the embedding model's native library needs glibc, and Alpine has musl.
 FROM eclipse-temurin:21-jre-noble
+# Tells the image registry which repository this image belongs to.
+LABEL org.opencontainers.image.source="https://github.com/LenkaRevanthNaidu/FinEdge-Intelligent-Digital-Banking-Platform."
 WORKDIR /app
 # Documents are saved here. Compose puts a folder of your computer in this place.
 ENV KYC_STORAGE_DIR=/data/kyc

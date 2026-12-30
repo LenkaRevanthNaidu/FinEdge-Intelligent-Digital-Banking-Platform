@@ -1,0 +1,13 @@
+# Runs the images that GitHub built and tested, so this computer does not build anything:
+# docker compose -f docker-compose.yml -f docker-compose.published.yml --profile app up -d --wait
+#
+# FINEDGE_VERSION chooses a version, for example sha-34fc511. Without it you get the newest.
+services:
+  backend:
+    build: !reset null
+    image: ghcr.io/lenkarevanthnaidu/finedge-backend:${FINEDGE_VERSION:-latest}
+    pull_policy: always          # "latest" changes, so ask the registry every time
+  frontend:
+    build: !reset null
+    image: ghcr.io/lenkarevanthnaidu/finedge-frontend:${FINEDGE_VERSION:-latest}
+    pull_policy: always

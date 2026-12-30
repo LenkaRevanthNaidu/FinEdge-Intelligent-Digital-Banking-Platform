@@ -55,6 +55,8 @@ A new page needs one file in `pages/` and one line in `routes.jsx`.
 |---|---|
 | Which containers run, ports, memory limits, addresses between containers | `docker-compose.yml`, the profile `app` holds backend and frontend |
 | How the images are built, Java's memory settings | `backend/Dockerfile`, `frontend/Dockerfile` |
+| Tests on GitHub, publishing the images after a merge | `.github/workflows/ci.yml` |
+| Running the published images instead of building | `docker-compose.published.yml` |
 | Website files, passing `/api` on, upload size | `frontend/nginx.conf.template` |
 
 ## Rules every change follows

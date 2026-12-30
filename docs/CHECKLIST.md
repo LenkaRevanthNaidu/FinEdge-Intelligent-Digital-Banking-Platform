@@ -59,6 +59,7 @@
 ## Day 5 – Delivery
 - [x] Dockerfiles, full Compose stack ([lesson](DOCKER-LESSON.md))
 - [x] GitHub Actions: tests, website checks and Docker images on every pull request ([lesson](CI-LESSON.md))
+- [x] Continuous delivery: tested images published to GitHub's registry after every merge ([lesson](CD-LESSON.md))
 - [ ] SonarQube
 - [ ] Kubernetes manifests, Helm chart, run on Kind
 - [ ] AWS design (nothing created without approval), final docs, interview notes
