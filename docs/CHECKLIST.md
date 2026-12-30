@@ -67,6 +67,8 @@
 - [x] Helm chart for Kubernetes, run on Kind: crash, update, rollback and reinstall tested ([lesson](KUBERNETES-LESSON.md))
 - [x] AWS design, prices and steps ([lesson](AWS-LESSON.md)). Nothing created. Commands tried against an imitation of AWS only
 - [x] Mails after a login and when money moves, through Kafka, only to addresses that the customer confirmed with a code ([lesson](EMAIL-LESSON.md))
+- [x] Mails to the bank's own inbox: suspicious transfer, new KYC documents, staff login
+- [x] Demo: confirming a dummy address with a code on the screen, without real mails to it
 - [x] Forgot password: a link by mail, once, for a short time
 - [x] Transfer code by mail for customers with a confirmed address
 - [x] Final README and [interview notes](INTERVIEW-NOTES.md)
@@ -114,7 +116,8 @@ Charts, role-editing screens, SNS/SQS code. **Never cut:** ledger correctness, p
 - Fraud rules look at a transfer after it is made. Only the one-time code comes before it. Quick transfers after the fifth each raise their own alert.
 - A bank employee can unfreeze an account that a fraud analyst froze.
 - Dead-letter messages are logged and kept in Kafka, but there is no screen to send them again.
-- Mails were tested with Mailpit and with an imitation of a real mail server, not with Gmail. Loan payments cause no mail.
+- The automatic tests send mails to Mailpit. Real Gmail was tried by hand on the PC, not for every kind of mail. Loan payments and KYC or loan decisions cause no mail.
+- The code on the screen (`EMAIL_SHOW_CODE`) is on by default for demos. A real system must set it to `false`.
 - A mail can arrive twice if the server stops between sending it and saving that it was sent.
 - Old outbox and processed-event rows are never deleted.
 - Kafka and Redis have no password. Compose opens their ports to this computer only.

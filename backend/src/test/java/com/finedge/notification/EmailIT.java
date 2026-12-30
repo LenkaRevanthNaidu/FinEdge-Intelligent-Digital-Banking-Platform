@@ -42,10 +42,53 @@ class EmailIT extends BankingIT {
     }
 
     @Test
-    void staffGetNoLoginMail() throws Exception {
-        long before = events();
-        admin();
-        assertThat(events()).isEqualTo(before);
+    void aStaffLoginIsReportedToTheBankAndNotToTheStaff() throws Exception {
+        newStaff("FRAUD_ANALYST");
+        String email = jdbc.sql("select email from users order by created_at desc limit 1").query(String.class).single();
+        eventually(() -> assertThat(bankMails("Staff login to FinEdge")).anySatisfy(text ->
+                assertThat(text).contains("Login: " + email).contains("Role: fraud analyst")));
+        assertThat(subjects(email)).isEmpty();
+    }
+
+    @Test
+    void newKycDocumentsAreReportedToTheBankWithoutTheIdentityNumber() throws Exception {
+        submitKyc(newCustomer()).andExpect(status().isCreated());
+        String reference = jdbc.sql("select id from kyc_submissions order by submitted_at desc limit 1")
+                .query(String.class).single();
+        eventually(() -> assertThat(bankMails("New KYC documents to review")).anySatisfy(text ->
+                assertThat(text).contains(reference).contains("Customer: Asha Rao").doesNotContain("SIM1234567")));
+    }
+
+    @Test
+    void aDummyAddressIsConfirmedOnTheScreenForTheDemoOnly() throws Exception {
+        String email = newEmail();
+        register(email).andExpect(status().isCreated());
+        String customer = bearer(accessToken(email));
+        eventually(() -> assertThat(codes(email)).hasSize(1));
+        String code = read(postJson(CONFIRMATION + "/demo-code", customer, "").andExpect(status().isOk()).andReturn(),
+                "$.code");
+        confirm(customer, code).andExpect(status().isOk()).andExpect(jsonPath("$.confirmed").value(false))
+                .andExpect(jsonPath("$.confirmedForDemo").value(true))
+                .andExpect(jsonPath("$.codeRequested").value(false));
+        assertThat(jdbc.sql("select email_confirmed_by from users where email = ?").param(email)
+                .query(String.class).single()).isEqualTo("SCREEN");
+        // The code on the screen sent no mail and used up none. The real confirmation still works.
+        postJson(CONFIRMATION, customer, "").andExpect(status().isAccepted());
+        eventually(() -> assertThat(codes(email)).hasSize(2));
+        confirm(customer, codes(email).getFirst()).andExpect(jsonPath("$.confirmed").value(true))
+                .andExpect(jsonPath("$.confirmedForDemo").value(false));
+        postJson(CONFIRMATION + "/demo-code", customer, "").andExpect(status().isConflict());
+    }
+
+    @Test
+    void afterADemoConfirmationTheTransferCodeStaysOnTheScreen() throws Exception {
+        Holder asha = holder("500.00");
+        Holder ravi = holder("0.00");
+        String code = read(postJson(CONFIRMATION + "/demo-code", asha.authorization(), "").andReturn(), "$.code");
+        confirm(asha.authorization(), code).andExpect(status().isOk());
+        addNewBeneficiary(asha, ravi.accountNumber()).andExpect(status().isCreated());
+        sendCode(asha, ravi.accountNumber(), newKey(), "10.00").andExpect(jsonPath("$.simulatedSms").isNotEmpty())
+                .andExpect(jsonPath("$.emailedTo").doesNotExist());
     }
 
     @Test
@@ -199,7 +242,7 @@ class EmailIT extends BankingIT {
         Holder asha = holder("500.00");
         Holder ravi = holder("0.00");
         String email = emailOf(asha);
-        jdbc.sql("update users set email_confirmed_at = now() where email = ?").param(email).update();
+        jdbc.sql("update users set email_confirmed_at = now(), email_confirmed_by = 'TEST_INBOX' where email = ?").param(email).update();
         addNewBeneficiary(asha, ravi.accountNumber()).andExpect(status().isCreated());
         String key = newKey();
         sendCode(asha, ravi.accountNumber(), key, "10.00").andExpect(status().isCreated())
@@ -224,12 +267,12 @@ class EmailIT extends BankingIT {
         String reference = read(transfer(asha, ravi.accountNumber(), newKey(), "51234.00")
                 .andExpect(status().isCreated()).andReturn(), "$.transactionId");
         String subject = "Suspicious transfer of \u20b951234.00";
-        eventually(() -> assertThat(subjects(FRAUD_INBOX)).contains(subject));
-        assertThat(textOf(FRAUD_INBOX, subject)).contains(reference).contains("Why: high value")
+        eventually(() -> assertThat(subjects(BANK_INBOX)).contains(subject));
+        assertThat(textOf(BANK_INBOX, subject)).contains(reference).contains("Why: high value")
                 .contains("From: Asha Rao, account ****" + lastFour(asha))
                 .contains("To: Asha Rao, account ****" + lastFour(ravi))
                 .doesNotContain(asha.accountNumber()).doesNotContain(ravi.accountNumber());
-        assertThat(subjects(FRAUD_INBOX)).doesNotContain("Suspicious transfer of \u20b9100.00");
+        assertThat(subjects(BANK_INBOX)).doesNotContain("Suspicious transfer of \u20b9100.00");
         assertThat(subjects(emailOf(asha))).doesNotContain(subject);
     }
 
@@ -267,8 +310,13 @@ class EmailIT extends BankingIT {
         return codes;
     }
 
-    private long events() {
-        return jdbc.sql("select count(*) from outbox_events where topic = 'finedge.auth'").query(Long.class).single();
+    private List<String> bankMails(String subject) throws Exception {
+        List<String> ids = JsonPath.read(search(BANK_INBOX), "$.messages[?(@.Subject == '" + subject + "')].ID");
+        List<String> texts = new ArrayList<>();
+        for (String id : ids) {
+            texts.add(text(id));
+        }
+        return texts;
     }
 
     private String emailOf(Holder holder) {

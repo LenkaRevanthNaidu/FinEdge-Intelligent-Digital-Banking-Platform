@@ -2,6 +2,7 @@ package com.finedge.notification.service;
 
 import com.finedge.auth.api.UserEmails;
 import com.finedge.auth.api.UserEmails.Address;
+import com.finedge.common.mail.MailProperties;
 import com.finedge.common.messaging.EventEnvelope;
 import com.finedge.common.messaging.ProcessedEvents;
 import java.time.Clock;
@@ -63,8 +64,12 @@ public class EmailNotifier {
 
     private void deliver(EventEnvelope event, EmailDraft draft) {
         Optional<String> address = draft.isForTheBank()
-                ? Optional.of(properties.fraudAlertAddress()).filter(inbox -> !inbox.isEmpty()) : customerAddress(draft);
+                ? Optional.of(properties.bankInbox()).filter(inbox -> !inbox.isEmpty()) : customerAddress(draft);
         if (address.isEmpty()) {
+            return;
+        }
+        if (!properties.canReach(address.get())) {
+            log.info("No {} mail: the address is reserved for examples and tests", draft.part());
             return;
         }
         // Each mail has its own mark and its own transaction. If the second mail of a transfer fails, the

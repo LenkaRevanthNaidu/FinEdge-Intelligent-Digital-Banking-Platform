@@ -2,6 +2,9 @@ package com.finedge.customer.service;
 
 import com.finedge.common.audit.AuditService;
 import com.finedge.common.error.ApiException;
+import com.finedge.common.messaging.EventOutbox;
+import com.finedge.customer.api.CustomerEvents;
+import com.finedge.customer.api.CustomerEvents.KycSubmitted;
 import com.finedge.customer.domain.Customer;
 import com.finedge.customer.domain.CustomerRepository;
 import com.finedge.customer.domain.KycDocument;
@@ -40,14 +43,16 @@ public class KycService {
     private final CustomerRepository customers;
     private final DocumentStorage storage;
     private final AuditService audit;
+    private final EventOutbox outbox;
     private final Clock clock;
 
     KycService(KycSubmissionRepository submissions, CustomerRepository customers, DocumentStorage storage,
-               AuditService audit, Clock clock) {
+               AuditService audit, EventOutbox outbox, Clock clock) {
         this.submissions = submissions;
         this.customers = customers;
         this.storage = storage;
         this.audit = audit;
+        this.outbox = outbox;
         this.clock = clock;
     }
 
@@ -67,6 +72,7 @@ public class KycService {
             throw Customer.kycNotAllowed();
         }
         audit.record(userId, "KYC_SUBMITTED", "KYC_SUBMISSION", submission.getId(), Map.of());
+        outbox.add(CustomerEvents.TOPIC, customer.getId(), new KycSubmitted(submission.getId(), userId));
         return KycView.forCustomer(submission);
     }
 

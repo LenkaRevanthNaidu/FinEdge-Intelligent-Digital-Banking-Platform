@@ -6,7 +6,7 @@ Written for someone who knows Laravel. Backend paths are under `backend/src/main
 
 The fraud module looks at a transfer **after** the money moved. A one-time code (OTP) is a check **before** it moves. If somebody steals a password, they still need the customer's phone.
 
-**Later addition:** a customer who confirmed the email address gets the code [by mail](EMAIL-LESSON.md). What follows is for everybody else.
+**Later addition:** a customer who confirmed the email address gets the code [by mail](EMAIL-LESSON.md). What follows is for everybody else, also for an address that was confirmed [only for a demo](EMAIL-LESSON.md#5-a-demo-with-a-dummy-address).
 
 There is no real SMS here. The page shows the message in a box called *Simulated SMS*. That is only for a simulation, because a code on the same screen protects nobody.
 

@@ -14,5 +14,6 @@ public record EmailConfirmationProperties(
         @Min(1) int maxAttempts,
         @NotNull Duration resendAfter,
         @Min(1) int maxPerDay,
-        @Min(1) int maxPerDayForAll) {
+        @Min(1) int maxPerDayForAll,
+        boolean showCode) {
 }

@@ -4,6 +4,7 @@ import com.finedge.auth.api.UserEmails;
 import com.finedge.auth.api.UserEmails.Address;
 import com.finedge.common.audit.AuditService;
 import com.finedge.common.error.ApiException;
+import com.finedge.common.mail.MailProperties;
 import com.finedge.common.messaging.EventOutbox;
 import com.finedge.transaction.api.TransactionEvents;
 import com.finedge.transaction.api.TransactionEvents.TransferCodeRequested;
@@ -18,7 +19,6 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -38,20 +38,20 @@ class TransferOtpService implements TransferCodes {
     private final AuditService audit;
     private final UserEmails emails;
     private final EventOutbox outbox;
-    private final boolean mailEnabled;
+    private final MailProperties mail;
     private final TransactionProperties.Otp rules;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
     TransferOtpService(TransferOtpRepository otps, PasswordEncoder encoder, AuditService audit,
-                       UserEmails emails, EventOutbox outbox, @Value("${finedge.mail.enabled}") boolean mailEnabled,
+                       UserEmails emails, EventOutbox outbox, MailProperties mail,
                        TransactionProperties properties, Clock clock) {
         this.otps = otps;
         this.encoder = encoder;
         this.audit = audit;
         this.emails = emails;
         this.outbox = outbox;
-        this.mailEnabled = mailEnabled;
+        this.mail = mail;
         this.rules = properties.otp();
         this.clock = clock;
     }
@@ -80,7 +80,7 @@ class TransferOtpService implements TransferCodes {
                     "Too many codes were sent. Wait " + rules.maxCodesWindow().toMinutes() + " minutes and try again.");
         }
         Optional<String> address = emails.addressOf(movement.userId()).filter(Address::confirmed).map(Address::email)
-                .filter(email -> mailEnabled);
+                .filter(email -> mail.enabled());
         String code = address.isPresent() ? null : newCode();
         TransferOtp otp = otps.save(new TransferOtp(movement.userId(), movement.idempotencyKey(),
                 movement.fromAccountId(), movement.toAccountId(), movement.amount(),

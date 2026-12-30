@@ -4,17 +4,17 @@ Start here instead of reading the whole project. Paths are under `backend/src/ma
 
 | Module | Main classes | Offers to other modules (`api/`) | Uses |
 |---|---|---|---|
-| `auth` | `AuthService`, `TokenService`, `UserAdminService`, `AuditTrailService` (audit records with emails), `EmailConfirmationService`, `PasswordResetService`, `SecurityConfig` | `AuthEvents`, `UserEmails`, `EmailCodes`, `PasswordResetLinks` | customer |
-| `customer` | `CustomerService`, `KycService`, `CustomerAssignmentService` | `CustomerDirectory` (find by id or user, names for a list), `CustomerOnboarding`, `StaffDirectory` | – |
+| `auth` | `AuthService`, `TokenService`, `UserAdminService`, `AuditTrailService` (audit records with emails), `EmailConfirmationService`, `ConfirmedEmails` (may this address get real mail), `PasswordResetService`, `SecurityConfig` | `AuthEvents`, `UserEmails`, `EmailCodes`, `PasswordResetLinks` | customer |
+| `customer` | `CustomerService`, `KycService`, `CustomerAssignmentService` | `CustomerDirectory` (find by id or user, names for a list), `CustomerOnboarding`, `StaffDirectory`, `CustomerEvents` | – |
 | `account` | `AccountService`, `AccountSummaryService` (Redis), `AccountLedgerAdapter` | `AccountDirectory` (find, ownership), `AccountPostings` (lock, debit, credit), `AccountFreezing`, `OwnAccounts`, `AccountNumber` | customer |
 | `transaction` | `MoneyMovementService` (rules), `TransferOtpService` (one-time codes), `ReversalService` (undoing a transfer), `LedgerService` (entries), `StatementService` (history), `AccountStatementService` and `StatementPdf` (the PDF), `ReconciliationService`, `BeneficiaryService` | `LoanPostings`, `TopUpPostings`, `InterestPostings`, `TransferReversals`, `OwnTransactions`, `TransferHistory`, `TransferCodes`, `TransactionEvents` | account, customer, auth (`UserEmails`) |
 | `loan` | `LoanService`, `LoanCollectionService` (due instalments, late fees), `LoanPayments`, `EmiCalculator`, `LoanApplication` | `LoanEvents`, `LoanInstalments`, `LoanCollections`, `OwnLoans` | account, customer, transaction |
 | `fraud` | `FraudListener` → `FraudDetectionService` → `FraudScorer`; `FraudInvestigationService` | `FraudEvents` | account, customer, transaction |
 | `payment` | `PaymentService` (Razorpay calls, signature, webhook) → `SettlementService` (database), `RazorpayClient`, `RazorpayProperties` (test keys only) | nothing | account, customer, transaction, loan |
 | `dayend` | `DayEndService` (closes a day), `SavingsInterestService`, `DayEndScheduler` | nothing | account, customer, transaction, loan |
-| `notification` | `NotificationListener` → `NotificationWriter`; `NotificationService`; mails: `EmailListener` → `EmailNotifier` → `EmailComposer` (which mails, texts), `EmailSender` (SMTP), `MailProperties` | nothing | events of auth, transaction, loan, fraud; `UserEmails`, `EmailCodes`, `PasswordResetLinks`, `TransferCodes` |
+| `notification` | `NotificationListener` → `NotificationWriter`; `NotificationService`; mails: `EmailListener` → `EmailNotifier` → `EmailComposer` (which mails, texts, and which go to the bank's inbox), `EmailSender` (SMTP) | nothing | events of auth, customer, transaction, loan, fraud; `UserEmails`, `EmailCodes`, `PasswordResetLinks`, `TransferCodes` |
 | `assistant` | `AssistantService` → `PolicyIndex` (embeddings, pgvector) → `AnswerWriter` (LLM, source check); `PolicyLibrary` (documents to chunks), `AccountTools` (own balance, transactions, EMI), `ConversationStore`, `AssistantConfig` | nothing | `OwnAccounts`, `OwnTransactions`, `OwnLoans` |
-| `common` | see below | everything | – |
+| `common` | see below; `MailProperties` (mail server, test inbox, bank inbox) | everything | – |
 
 `common`: `ApiException` (status, code, message) with `GlobalExceptionHandler`; `AuditService.record` and `.search`; `CurrentUser.id` and `.has`; `PageResponse`; `messaging/` with `EventOutbox.add`, `OutboxRelay`, `EventReader`, `ProcessedEvents`; `config/` with money as JSON text, clock, cache and OpenAPI; `money/Rupees` for money as text; `calendar/BankCalendar` with the bank's own date.
 
@@ -25,7 +25,7 @@ Start here instead of reading the whole project. Paths are under `backend/src/ma
 | All endpoints and who may call them | `docs/API.md`, or Swagger UI while the app runs |
 | Limits, one-time code rules, loan products, late fee, savings rate, fraud points, cache time, mail settings | `backend/src/main/resources/application.yml` |
 | Policy texts of the AI assistant | `backend/src/main/resources/policies/`, numbers come from `application.yml` |
-| Tables | `backend/src/main/resources/db/migration/`, V1 to V22 |
+| Tables | `backend/src/main/resources/db/migration/`, V1 to V23 |
 | Permissions and roles | Migration V1, later ones in V5, V6, V12, V14 and V15 |
 | Test helpers | `AbstractIT` (login, staff, KYC, `eventually`), `BankingIT` (`holder("100.00")` is a verified customer with money, `transfer` types the one-time code by itself), `FakeRazorpay`, `FakeLlm`, `MAILPIT` (a real test inbox) |
 | Unit tests with Mockito, no Docker needed | `MoneyMovementServiceTest`, `LoanServiceTest`, `CustomerServiceTest`, `AnswerWriterTest`, `EmailNotifierTest`; explained in `docs/MOCKITO-LESSON.md` |

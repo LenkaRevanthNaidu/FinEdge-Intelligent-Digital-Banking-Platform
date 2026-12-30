@@ -1,6 +1,7 @@
 package com.finedge.auth.web;
 
 import com.finedge.auth.service.EmailConfirmationService;
+import com.finedge.auth.service.EmailConfirmationService.DemoCode;
 import com.finedge.auth.service.EmailConfirmationService.Status;
 import com.finedge.common.web.CurrentUser;
 import jakarta.validation.Valid;
@@ -41,6 +42,12 @@ class EmailConfirmationController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     Status requestCode(Authentication authentication) {
         return confirmations.requestCode(CurrentUser.id(authentication));
+    }
+
+    /** For demos: the answer holds the code instead of a mail. */
+    @PostMapping("/demo-code")
+    DemoCode showCode(Authentication authentication) {
+        return confirmations.showCode(CurrentUser.id(authentication));
     }
 
     @PostMapping("/confirm")

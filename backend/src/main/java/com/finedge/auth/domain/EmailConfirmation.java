@@ -2,6 +2,8 @@ package com.finedge.auth.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -28,6 +30,9 @@ public class EmailConfirmation {
 
     private Instant expiresAt;
 
+    @Enumerated(EnumType.STRING)
+    private EmailChannel channel;
+
     @Column(nullable = false)
     private int failedAttempts;
 
@@ -39,7 +44,8 @@ public class EmailConfirmation {
         this.requestedAt = requestedAt;
     }
 
-    public void setCode(String newCodeHash, Instant newExpiresAt) {
+    public void setCode(String newCodeHash, Instant newExpiresAt, EmailChannel newChannel) {
+        this.channel = newChannel;
         this.codeHash = newCodeHash;
         this.expiresAt = newExpiresAt;
     }
@@ -62,6 +68,10 @@ public class EmailConfirmation {
 
     public Instant getRequestedAt() {
         return requestedAt;
+    }
+
+    public EmailChannel getChannel() {
+        return channel;
     }
 
     public String getCodeHash() {

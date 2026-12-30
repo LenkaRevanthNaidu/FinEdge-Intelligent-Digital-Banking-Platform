@@ -26,7 +26,7 @@ export function ProfilePage() {
             <Card title="Your details">
               <Details items={[
                 ['Name', `${data.firstName} ${data.lastName}`],
-                ['Email', email.data?.confirmed ? `${user.email} (confirmed)` : user.email],
+                ['Email', user.email + confirmation(email.data)],
                 ['Phone', data.phone],
                 ['Date of birth', calendarDate(data.dateOfBirth)],
                 ['Identity check', <Badge key="kyc" code={data.kycStatus} />],
@@ -54,6 +54,11 @@ export function ProfilePage() {
       </Loaded>
     </>
   )
+}
+
+function confirmation(email) {
+  if (email?.confirmed) return ' (confirmed)'
+  return email?.confirmedForDemo ? ' (confirmed for the demo only)' : ''
 }
 
 const MAX_BYTES = 5 * 1024 * 1024

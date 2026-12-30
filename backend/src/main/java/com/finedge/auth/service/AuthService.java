@@ -2,6 +2,7 @@ package com.finedge.auth.service;
 
 import com.finedge.auth.api.AuthEvents;
 import com.finedge.auth.api.AuthEvents.CustomerLoggedIn;
+import com.finedge.auth.api.AuthEvents.StaffLoggedIn;
 import com.finedge.auth.config.SecurityProperties;
 import com.finedge.auth.domain.RefreshToken;
 import com.finedge.auth.domain.RefreshTokenRepository;
@@ -104,6 +105,9 @@ public class AuthService {
         audit.record(user.getId(), "LOGIN_SUCCEEDED", "USER", user.getId(), Map.of());
         if (user.roleNames().contains(RoleName.CUSTOMER)) {
             outbox.add(AuthEvents.TOPIC, user.getId(), new CustomerLoggedIn(user.getId()));
+        } else {
+            outbox.add(AuthEvents.TOPIC, user.getId(), new StaffLoggedIn(user.getId(),
+                    user.roleNames().stream().map(Enum::name).sorted().toList()));
         }
         return issue(user, UUID.randomUUID(), now, now.plus(properties.refreshTokenTtl()));
     }

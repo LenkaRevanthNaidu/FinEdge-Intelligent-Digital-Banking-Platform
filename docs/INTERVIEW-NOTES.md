@@ -112,7 +112,8 @@ Tell each one as **problem, solution, proof**. Open the file once before the int
 | "I deployed it on AWS." | "I designed and priced it for AWS, and tried the commands on an imitation. It has not run on real AWS." |
 | "It runs on Kubernetes in production." | "I wrote a Helm chart. It was tested on Kind with a crash, an update and a rollback." |
 | "It has payments." | "It has Razorpay's test mode, tested with a stand-in for Razorpay." Change this after your first completed test payment. |
-| "It sends mails through Gmail." | "Mails were tested with a test inbox." Change this once one has arrived through your Gmail. |
+| "Every kind of mail was tested with Gmail." | "Mails arrive through my Gmail. The automatic tests use a test inbox." Name only the kinds that you saw arrive. |
+| "Every customer's address is verified." | "Real mails need a code that reached the inbox. The code on the screen is only for demos and can be switched off by a setting." |
 | "SonarQube checks every pull request." | "I scanned it with a local SonarQube. The step on GitHub is ready but not switched on." Change this after you set it up. |
 | "The chatbot is always right." | "It shows its source, so the customer can check it." |
 | "It is microservices." | "It is a modular monolith." |
@@ -125,7 +126,7 @@ Tell each one as **problem, solution, proof**. Open the file once before the int
 | Modules, not counting shared code | 10 |
 | Roles | 5 |
 | Database migrations | 22 |
-| Automatic tests | 75 fast and 157 integration tests in the backend, 51 for the website |
+| Automatic tests | 78 fast and 162 integration tests in the backend, 53 for the website |
 | Access token, refresh token | 10 minutes, 7 days |
 | Limit per transfer, per account and day | ₹1,00,000 and ₹2,00,000 |
 | One-time code needed | From ₹25,000, or any amount within 24 hours of adding the beneficiary |
