@@ -198,7 +198,7 @@ One gap remains: if the server stops after Gmail took the mail and before the ma
 - In a browser: register, confirm, forgot password, new password, log in.
 - The running app, with Mailpit stopped and started again, and with Kafka, Redis and Mailpit off.
 - The path for a real mail server, against an imitation of Gmail that demands TLS and a password.
-- Gmail itself: mails arrived on the author's PC, tried by hand. **No automatic test uses Gmail**, and not every kind of mail was checked there.
+- Gmail itself: mails arrived on the author's PC and from the live demo, tried by hand. **No automatic test uses Gmail**, and not every kind of mail was checked there.
 
 ## 14. If no mail arrives
 

@@ -2,13 +2,13 @@
 
 Written for someone who knows Laravel. Read the [Docker lesson](DOCKER-LESSON.md) and the [CD lesson](CD-LESSON.md) first.
 
-**State on 30 December 2026:** the [live demo](https://finedge-revanth.duckdns.org) runs on AWS.
+**State on 31 December 2026:** the [live demo](https://finedge-revanth.duckdns.org) runs on AWS.
 
 | Part | State |
 |---|---|
 | EC2 server, security group, IAM role, Session Manager | In use |
-| Public address with HTTPS through Caddy (section 6) | In use |
-| S3 | The bucket exists, the first backup is not done |
+| Public address with an Elastic IP and HTTPS through Caddy (section 6) | In use, day and night |
+| S3 | First backup made by hand, not yet restored as a test |
 | CloudWatch alarm with SNS email | Not finished |
 | SQS, ECR, RDS | Not used, explained here only |
 
@@ -313,7 +313,7 @@ Together that is well over $270 a month, which is why it stays a table.
 
 ## 9. Interview questions
 
-**Have you deployed this to AWS?** "Yes, as a demo. It is one EC2 server with Docker Compose, an IAM role instead of stored keys, Session Manager for access, and Caddy for HTTPS. Backups to S3 and the alarm are designed but not finished." Change the last sentence when they are.
+**Have you deployed this to AWS?** "Yes, as a demo. It is one EC2 server with Docker Compose, an IAM role instead of stored keys, Session Manager for access, and Caddy for HTTPS. I back up the database to S3 by hand. The alarm is designed but not finished." Change the last sentence when it works.
 
 **An IAM user or a role?** A user has long-lived credentials for a person. A role has no password. A person, server or pipeline takes it for a while and gets keys that expire. Programs should use roles.
 
@@ -335,7 +335,7 @@ Together that is well over $270 a month, which is why it stays a table.
 
 ## 10. What was tested and what was not
 
-**Worked on real AWS on 30 December 2026:** the bucket, the role, the server, starting FinEdge with Docker Compose, the tunnel from the PC, and the public address with HTTPS.
+**Worked on real AWS on 30 and 31 December 2026:** the bucket, the role, the server, starting FinEdge with Docker Compose, the tunnel from the PC, the public address with HTTPS, and a first backup to S3.
 
 **Tested without AWS**
 
@@ -345,7 +345,7 @@ Together that is well over $270 a month, which is why it stays a table.
 
 **Not tested**
 
-- The backup into the real bucket, and restoring it.
+- Restoring a backup from the real bucket.
 - The alarm and its email.
 - Whether 2 GB is enough over weeks or with many visitors.
 - Deleting everything on real AWS (step 8).
