@@ -89,10 +89,10 @@ GitHub runs all of them on every pull request, starts the whole bank in Docker a
 | Part | State |
 |---|---|
 | Public website | [Live](https://finedge-revanth.duckdns.org) since 30 December 2026: one server, a demo without an uptime promise |
-| AWS | In use: one EC2 server with Docker Compose, an IAM role, Session Manager and a security group, with Caddy for HTTPS. Not in use yet: backups to S3 and the CloudWatch alarm with SNS email. SQS, ECR and RDS are [explained only](docs/AWS-LESSON.md) |
+| AWS | In use: one EC2 server with Docker Compose, an IAM role, Session Manager and a security group, with an Elastic IP and Caddy for HTTPS. A first database backup is in S3, made by hand and not yet restored as a test. Not in use yet: the CloudWatch alarm with SNS email. SQS, ECR and RDS are [explained only](docs/AWS-LESSON.md) |
 | Kubernetes | Tested on Kind, a practice cluster on one machine. Never on several machines, and the live demo does not use it |
-| Razorpay | Tested with a stand-in, not yet with a completed payment in Razorpay's test mode |
-| Mails through Gmail | Arrived through a real Gmail account on the author's PC. The automatic tests use a test inbox, not Gmail |
+| Razorpay | "Add money" works on the live demo with a completed payment in Razorpay's test mode. Paying a loan instalment this way was tested with a stand-in only |
+| Mails through Gmail | Login mails arrive from the live demo through a real Gmail account. Not every kind of mail was checked there, and the automatic tests use a test inbox, not Gmail |
 | SonarQube | Scanned with a local server. The scan on GitHub is built but not switched on |
 | Spring Boot 3.5 | Its free support ended in June 2026. The live demo still runs on it, so the upgrade is open work |
 

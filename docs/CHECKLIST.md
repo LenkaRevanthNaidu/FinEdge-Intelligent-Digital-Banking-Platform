@@ -36,7 +36,7 @@
 - [x] Chat button and window on every customer page
 
 ## Extra – Payments
-- [x] "Add money" with Razorpay test mode: orders, signature check, webhook, ledger, page. Tested with a stand-in for Razorpay
+- [x] "Add money" with Razorpay test mode: orders, signature check, webhook, ledger, page. Tested with a stand-in, and with a completed test payment on the live demo
 - [x] Loan instalments through Razorpay, beside paying from an account. Tested with the same stand-in
 - [ ] One payment with real Razorpay test keys
 
@@ -66,7 +66,8 @@
 - [x] SonarQube: scan of the whole repository with test coverage, 6 of 29 findings repaired ([lesson](SONARQUBE-LESSON.md)). SonarQube Cloud starts once the `SONAR_TOKEN` secret exists
 - [x] Helm chart for Kubernetes, run on Kind: crash, update, rollback and reinstall tested ([lesson](KUBERNETES-LESSON.md))
 - [x] AWS design, prices and steps ([lesson](AWS-LESSON.md)). Fitted to the Sydney free-plan account
-- [x] Live demo at <https://finedge-revanth.duckdns.org>: one EC2 server with Docker Compose, IAM role, Session Manager, security group, and Caddy for HTTPS
+- [x] Live demo at <https://finedge-revanth.duckdns.org>: one EC2 server with Docker Compose, IAM role, Session Manager, security group, Elastic IP, and Caddy for HTTPS. The Groq assistant, Razorpay test payments and Gmail login mails work there
+- [x] First database backup from the server to S3, by hand
 - [x] Mails after a login and when money moves, through Kafka, only to addresses that the customer confirmed with a code ([lesson](EMAIL-LESSON.md))
 - [x] Mails to the bank's own inbox: suspicious transfer, new KYC documents, staff login
 - [x] Demo: confirming a dummy address with a code on the screen, without real mails to it
@@ -75,7 +76,7 @@
 - [x] Final README and [interview notes](INTERVIEW-NOTES.md)
 
 ## Planned, not finished
-- [ ] AWS: first backup to S3, CloudWatch alarm with SNS email
+- [ ] AWS: CloudWatch alarm with SNS email, a test restore of a backup, backups every night by themselves
 - [ ] Safety changes for the public demo, such as limits on login and sign-up
 
 ## Cut first if time runs out
@@ -117,7 +118,7 @@ Charts, role-editing screens, SNS/SQS code. **Never cut:** ledger correctness, p
 - Fraud rules look at a transfer after it is made. Only the one-time code comes before it. Quick transfers after the fifth each raise their own alert.
 - A bank employee can unfreeze an account that a fraud analyst froze.
 - Dead-letter messages are logged and kept in Kafka, but there is no screen to send them again.
-- The automatic tests send mails to Mailpit. Real Gmail was tried by hand on the PC, not for every kind of mail. Loan payments and KYC or loan decisions cause no mail.
+- The automatic tests send mails to Mailpit. Real Gmail was tried by hand on the PC and on the live demo, not for every kind of mail. Loan payments and KYC or loan decisions cause no mail.
 - The code on the screen (`EMAIL_SHOW_CODE`) is on by default for demos. A real system must set it to `false`.
 - A mail can arrive twice if the server stops between sending it and saving that it was sent.
 - Old outbox and processed-event rows are never deleted.

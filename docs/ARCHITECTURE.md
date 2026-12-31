@@ -275,4 +275,4 @@ Money columns are `NUMERIC(19,2)` in PostgreSQL and `BigDecimal` in Java. JSON s
 
 ## AWS
 
-FinEdge does not need AWS to run. The [live demo](https://finedge-revanth.duckdns.org) runs on one EC2 server in Sydney with the Docker Compose files, an IAM role, Session Manager for access, a security group, and Caddy for HTTPS. S3 backups and the CloudWatch alarm are designed but not in use yet. The design, prices, cost traps and steps are in the [AWS lesson](AWS-LESSON.md).
+FinEdge does not need AWS to run. The [live demo](https://finedge-revanth.duckdns.org) runs on one EC2 server in Sydney with the Docker Compose files, an IAM role, Session Manager for access, a security group, an Elastic IP, and Caddy for HTTPS. Database backups go to S3 by hand. The CloudWatch alarm is designed but not in use yet. The design, prices, cost traps and steps are in the [AWS lesson](AWS-LESSON.md).
