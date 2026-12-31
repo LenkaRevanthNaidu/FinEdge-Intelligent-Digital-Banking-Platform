@@ -1,9 +1,12 @@
 package com.finedge.assistant.service;
 
+import com.finedge.assistant.domain.AnswerKind;
 import com.finedge.assistant.domain.ChatMessage;
 import com.finedge.assistant.domain.Source;
+import com.finedge.assistant.service.AnswerWriter.Answer;
 import com.finedge.common.error.ApiException;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,8 +36,14 @@ public class AssistantService {
     public ChatMessage ask(UUID userId, UUID conversationId, String typed) {
         String question = PersonalData.mask(typed.strip());
         List<ChatMessage> earlier = conversationId == null ? List.of()
-                : conversations.lastMessages(userId, conversationId);
+                : conversations.lastMessages(userId, conversationId).stream()
+                        .filter(message -> message.getKind() != AnswerKind.SMALL_TALK).toList();
         conversations.countQuestion(userId);
+        Optional<String> friendly = SmallTalk.reply(question);
+        if (friendly.isPresent()) {
+            return conversations.save(userId, conversationId, question,
+                    new Answer(AnswerKind.SMALL_TALK, friendly.get(), List.of()));
+        }
         List<Source> passages = search(question, earlier.isEmpty() ? null : earlier.getLast().getQuestion());
         return conversations.save(userId, conversationId, question, writer.write(userId, question, earlier, passages));
     }

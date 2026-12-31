@@ -66,10 +66,13 @@ POST /api/v1/assistant/messages
   → AssistantService.ask
       → PersonalData.mask            hide account numbers, emails, passport numbers
       → ConversationStore            is it your conversation? questions left today?
+      → SmallTalk.reply              only "hi" or "thanks"? friendly reply from Java, stop here
       → PolicyIndex.search           the 4 nearest chunks
       → AnswerWriter.write           ask the LLM: it writes from the passages, or picks a tool
       → ConversationStore.save       question, answer and sources
 ```
+
+**Why does Java answer "hi"?** The policies say nothing about greetings, so the LLM would have to say "not found". A fixed list of words is free, instant and always right. "Hi, what is my balance?" is more than a greeting, so it still goes to the LLM.
 
 The search is one SQL query behind `VectorStore`. In short:
 

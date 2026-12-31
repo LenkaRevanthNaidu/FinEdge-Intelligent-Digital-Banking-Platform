@@ -74,8 +74,8 @@ The AI assistant needs a free Groq key to write answers, and "Add money" needs f
 
 ```bash
 cd backend
-./mvnw test      # 78 fast tests, no Docker needed
-./mvnw verify    # also 162 integration tests with a real PostgreSQL, Kafka, Redis and Mailpit, needs Docker
+./mvnw test      # 103 fast tests, no Docker needed
+./mvnw verify    # also 163 integration tests with a real PostgreSQL, Kafka, Redis and Mailpit, needs Docker
 
 cd ../frontend
 npm ci

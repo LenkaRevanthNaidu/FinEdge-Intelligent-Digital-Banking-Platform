@@ -13,7 +13,7 @@ Start here instead of reading the whole project. Paths are under `backend/src/ma
 | `payment` | `PaymentService` (Razorpay calls, signature, webhook) → `SettlementService` (database), `RazorpayClient`, `RazorpayProperties` (test keys only) | nothing | account, customer, transaction, loan |
 | `dayend` | `DayEndService` (closes a day), `SavingsInterestService`, `DayEndScheduler` | nothing | account, customer, transaction, loan |
 | `notification` | `NotificationListener` → `NotificationWriter`; `NotificationService`; mails: `EmailListener` → `EmailNotifier` → `EmailComposer` (which mails, texts, and which go to the bank's inbox), `EmailSender` (SMTP) | nothing | events of auth, customer, transaction, loan, fraud; `UserEmails`, `EmailCodes`, `PasswordResetLinks`, `TransferCodes` |
-| `assistant` | `AssistantService` → `PolicyIndex` (embeddings, pgvector) → `AnswerWriter` (LLM, source check); `PolicyLibrary` (documents to chunks), `AccountTools` (own balance, transactions, EMI), `ConversationStore`, `AssistantConfig` | nothing | `OwnAccounts`, `OwnTransactions`, `OwnLoans` |
+| `assistant` | `AssistantService` → `PolicyIndex` (embeddings, pgvector) → `AnswerWriter` (LLM, source check); `PolicyLibrary` (documents to chunks), `SmallTalk` (replies to "hi" and "thanks"), `AccountTools` (own balance, transactions, EMI), `ConversationStore`, `AssistantConfig` | nothing | `OwnAccounts`, `OwnTransactions`, `OwnLoans` |
 | `common` | see below; `MailProperties` (mail server, test inbox, bank inbox) | everything | – |
 
 `common`: `ApiException` (status, code, message) with `GlobalExceptionHandler`; `AuditService.record` and `.search`; `CurrentUser.id` and `.has`; `PageResponse`; `messaging/` with `EventOutbox.add`, `OutboxRelay`, `EventReader`, `ProcessedEvents`; `config/` with money as JSON text, clock, cache and OpenAPI; `money/Rupees` for money as text; `calendar/BankCalendar` with the bank's own date.
@@ -25,7 +25,7 @@ Start here instead of reading the whole project. Paths are under `backend/src/ma
 | All endpoints and who may call them | `docs/API.md`, or Swagger UI while the app runs |
 | Limits, one-time code rules, loan products, late fee, savings rate, fraud points, cache time, mail settings | `backend/src/main/resources/application.yml` |
 | Policy texts of the AI assistant | `backend/src/main/resources/policies/`, numbers come from `application.yml` |
-| Tables | `backend/src/main/resources/db/migration/`, V1 to V23 |
+| Tables | `backend/src/main/resources/db/migration/`, V1 to V24 |
 | Permissions and roles | Migration V1, later ones in V5, V6, V12, V14 and V15 |
 | Test helpers | `AbstractIT` (login, staff, KYC, `eventually`), `BankingIT` (`holder("100.00")` is a verified customer with money, `transfer` types the one-time code by itself), `FakeRazorpay`, `FakeLlm`, `MAILPIT` (a real test inbox) |
 | Unit tests with Mockito, no Docker needed | `MoneyMovementServiceTest`, `LoanServiceTest`, `CustomerServiceTest`, `AnswerWriterTest`, `EmailNotifierTest`; explained in `docs/MOCKITO-LESSON.md` |

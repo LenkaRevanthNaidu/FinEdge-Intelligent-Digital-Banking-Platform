@@ -86,8 +86,8 @@ Open <http://localhost:8080/swagger-ui.html>.
 
 ```bash
 cd backend
-./mvnw test      # 78 fast tests, no Docker needed
-./mvnw verify    # also 162 integration tests against a real PostgreSQL, Kafka, Redis and Mailpit, needs Docker
+./mvnw test      # 103 fast tests, no Docker needed
+./mvnw verify    # also 163 integration tests against a real PostgreSQL, Kafka, Redis and Mailpit, needs Docker
 
 cd ../frontend
 npm test         # 53 tests, no backend needed

@@ -43,6 +43,24 @@ class AssistantIT extends BankingIT {
         assertThat(LLM.lastRequest()).contains("use only the numbered passages", "[1] Loans and EMI");
     }
 
+    @Test
+    void repliesToAGreetingWithoutTheLlmAndStillUnderstandsTheNextFollowUp() throws Exception {
+        String asha = newCustomer();
+        MvcResult hi = ask(asha, null, "Hi!").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.kind").value("SMALL_TALK"))
+                .andExpect(jsonPath("$.answer", startsWith("Hello! I am the FinEdge Assistant.")))
+                .andExpect(jsonPath("$.sources", hasSize(0))).andReturn();
+        String conversation = read(hi, "$.conversationId");
+        assertThat(LLM.requests).isEmpty();
+
+        ask(asha, conversation, "Hi, what is the late fee?").andExpect(jsonPath("$.kind").value("ANSWERED"));
+        ask(asha, conversation, "Thanks").andExpect(jsonPath("$.kind").value("SMALL_TALK"));
+        ask(asha, conversation, "And when is it added?").andExpect(jsonPath("$.kind").value("ANSWERED"));
+        assertThat(LLM.requests).hasSize(2);
+        assertThat(LLM.lastRequest()).contains("Late payment and late fee", "what is the late fee?")
+                .doesNotContain("Happy to help");
+    }
+
     /** A new tool must be added here on purpose, after asking: does it only read, and only the customer's own data? */
     @Test
     void theLlmGetsOnlyTheThreeReadOnlyToolsAndCannotNameACustomer() throws Exception {
