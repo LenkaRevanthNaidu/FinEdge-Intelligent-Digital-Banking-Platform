@@ -176,7 +176,7 @@ Now you are on the server. Become the user `ubuntu`, because the KYC folder must
 ```sh
 sudo -iu ubuntu
 cloud-init status --wait        # must say "done"
-git clone https://github.com/LenkaRevanthNaidu/FinEdge-Intelligent-Digital-Banking-Platform. finedge
+git clone https://github.com/LenkaRevanthNaidu/FinEdge-Intelligent-Digital-Banking-Platform finedge
 cd finedge
 docker run --rm --user 1000:1000 -v "$PWD":/app -w /app node:22-alpine node scripts/init-env.mjs
 docker compose -f docker-compose.yml -f docker-compose.published.yml --profile app up -d --wait
