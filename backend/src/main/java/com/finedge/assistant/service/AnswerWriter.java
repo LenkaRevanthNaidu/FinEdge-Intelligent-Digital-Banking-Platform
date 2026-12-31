@@ -112,7 +112,7 @@ class AnswerWriter {
             // Without the old numbers, which belong to other passages.
             case ANSWERED -> Optional.of(CITATION.matcher(message.getAnswer()).replaceAll(""));
             case ACCOUNT_DATA -> Optional.of("(The bank showed the customer their own data.)");
-            case PASSAGES, NOT_FOUND -> Optional.empty();
+            case PASSAGES, NOT_FOUND, SMALL_TALK -> Optional.empty();
         };
     }
 
