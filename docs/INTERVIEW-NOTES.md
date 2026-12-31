@@ -126,7 +126,7 @@ Tell each one as **problem, solution, proof**. Open the file once before the int
 | Modules, not counting shared code | 10 |
 | Roles | 5 |
 | Database migrations | 22 |
-| Automatic tests | 78 fast and 162 integration tests in the backend, 53 for the website |
+| Automatic tests | 103 fast and 163 integration tests in the backend, 53 for the website |
 | Access token, refresh token | 10 minutes, 7 days |
 | Limit per transfer, per account and day | ₹1,00,000 and ₹2,00,000 |
 | One-time code needed | From ₹25,000, or any amount within 24 hours of adding the beneficiary |
