@@ -1,6 +1,6 @@
 # FinEdge – Intelligent Digital Banking Platform
 
-[![CI](https://github.com/LenkaRevanthNaidu/FinEdge-Intelligent-Digital-Banking-Platform./actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/LenkaRevanthNaidu/FinEdge-Intelligent-Digital-Banking-Platform./actions/workflows/ci.yml)
+[![CI](https://github.com/LenkaRevanthNaidu/FinEdge-Intelligent-Digital-Banking-Platform/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/LenkaRevanthNaidu/FinEdge-Intelligent-Digital-Banking-Platform/actions/workflows/ci.yml)
 
 A digital bank you can run on your own computer: accounts, transfers with a double-entry ledger, loans, fraud alerts and an AI assistant that names its sources. Built with Java 21, Spring Boot, React, PostgreSQL, Kafka and Redis.
 
