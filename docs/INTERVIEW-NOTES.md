@@ -103,14 +103,14 @@ Tell each one as **problem, solution, proof**. Open the file once before the int
 
 **How do you know that it works?** Fast tests with Mockito for decisions, integration tests with a real PostgreSQL, Kafka and Redis for SQL and locks, and a Postman run for the whole bank. And a reconciliation report compares every balance with its ledger.
 
-**Is it live?** Not yet. It runs on my computer and in the pipeline. A public link needs safety changes first.
+**Is it live?** Yes, as a demo: <https://finedge-revanth.duckdns.org>. It is one EC2 server that runs the same Docker Compose files as my computer. Caddy in front of it does HTTPS. Open the link before the interview, and ask the assistant one question there, because its answers need an AI key on that server. Keep the local demo ready in case the server is down.
 
 ## 6. Claims to be careful with
 
 | Do not say | Say this |
 |---|---|
-| "I deployed it on AWS." | "I designed and priced it for AWS, and tried the commands on an imitation. It has not run on real AWS." |
-| "It runs on Kubernetes in production." | "I wrote a Helm chart. It was tested on Kind with a crash, an update and a rollback." |
+| "It runs on a full AWS setup." | "It runs on one EC2 server with an IAM role, Session Manager and a security group. I designed S3 backups and a CloudWatch alarm too, but they are not finished." Change this when they are. |
+| "It runs on Kubernetes in production." | "The live demo runs on Docker Compose. I also wrote a Helm chart, tested on Kind with a crash, an update and a rollback." |
 | "It has payments." | "It has Razorpay's test mode, tested with a stand-in for Razorpay." Change this after your first completed test payment. |
 | "Every kind of mail was tested with Gmail." | "Mails arrive through my Gmail. The automatic tests use a test inbox." Name only the kinds that you saw arrive. |
 | "Every customer's address is verified." | "Real mails need a code that reached the inbox. The code on the screen is only for demos and can be switched off by a setting." |

@@ -65,7 +65,8 @@
 - [x] Continuous delivery: tested images published to GitHub's registry after every merge ([lesson](CD-LESSON.md))
 - [x] SonarQube: scan of the whole repository with test coverage, 6 of 29 findings repaired ([lesson](SONARQUBE-LESSON.md)). SonarQube Cloud starts once the `SONAR_TOKEN` secret exists
 - [x] Helm chart for Kubernetes, run on Kind: crash, update, rollback and reinstall tested ([lesson](KUBERNETES-LESSON.md))
-- [x] AWS design, prices and steps ([lesson](AWS-LESSON.md)). Nothing created. Commands tried against an imitation of AWS only
+- [x] AWS design, prices and steps ([lesson](AWS-LESSON.md)). Fitted to the Sydney free-plan account
+- [x] Live demo at <https://finedge-revanth.duckdns.org>: one EC2 server with Docker Compose, IAM role, Session Manager, security group, and Caddy for HTTPS
 - [x] Mails after a login and when money moves, through Kafka, only to addresses that the customer confirmed with a code ([lesson](EMAIL-LESSON.md))
 - [x] Mails to the bank's own inbox: suspicious transfer, new KYC documents, staff login
 - [x] Demo: confirming a dummy address with a code on the screen, without real mails to it
@@ -73,9 +74,9 @@
 - [x] Transfer code by mail for customers with a confirmed address
 - [x] Final README and [interview notes](INTERVIEW-NOTES.md)
 
-## Planned, not started
-- [ ] A public link, after safety changes such as separate staff passwords and limits on login and sign-up
-- [ ] Running on AWS
+## Planned, not finished
+- [ ] AWS: first backup to S3, CloudWatch alarm with SNS email
+- [ ] Safety changes for the public demo, such as limits on login and sign-up
 
 ## Cut first if time runs out
 Charts, role-editing screens, SNS/SQS code. **Never cut:** ledger correctness, permission checks, transfer tests.
